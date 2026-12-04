@@ -24,6 +24,8 @@ Before any sub-agent is dispatched, every `subagent-<type>` value this run may u
 
 # roadwork-audit — one document, five fresh readers, three kinds of audit
 
+This skill is a tool beside the lifecycle: it runs on the Operator's invocation or as a step of a work item's plan, and an agent never picks it as the way to do work it was asked for.
+
 Roadwork conventions: `roadwork-constitution.md`, its terms table and its glossary. This skill sits beside the lifecycle chain: it reads one document, dispatches readers, records their findings, and offers the work. It never edits the document it reads, never rules on a finding (the Operator does), and never runs a second round of readers on its own.
 
 ## 1. Invocation and kinds
@@ -77,8 +79,10 @@ On the item named by `--item` (`--item <ref>`): a dated section `**Audit (<date>
 
 Print every reader's findings whole, the checker's set first for writing. Then one offer, in the offer form: an ingest of a todo that implements the findings, its notes prefilled —
 
+`/roadwork-ingest implement the audit findings recorded at <ref>`
+
 ```
-/roadwork-ingest implement the audit findings recorded at <ref>
+O1
 ```
 
 — where `<ref>` is the holder todo or the named item; when the findings sit on a named item, offer that item's next lifecycle step instead. Then the back offers as `/roadwork-ingest` §5b computes them, and the fact suffix, by the clock.

@@ -30,7 +30,7 @@ not a go; this skill is. The acceptance may arrive on the invocation's line — 
 acts in the register. Never a group ("not accept a
 group" — Operator, 2026-09-10); never a spark. A **batch** (`<ref> && <ref>`, Roadwork conventions)
 is built one after another, item by item, each under its own ledger, with one handoff:
-an item §0 refuses is skipped with its reason and the others are still built;
+an item §0 refuses is skipped with its reason and the others are still built — an item whose atlas is not active is skipped so, its atlas and status named;
 the handoff lists every item with its result — ALL MET, a handoff of unmet
 gates, or refused with the reason.
 
@@ -45,7 +45,8 @@ and `GATES.md` through `gate-check --status` where one exists.
 **Make-eligible** means §0 would not refuse it: accepted spec and plan
 with gates; `in-process` empty; `external` empty; `blocked-by` empty or
 naming only built items (all gates met); not a member of an open cohort
-(one whose cohortmeister's `disposition` is empty). A cohortmeister is
+(one whose cohortmeister's `disposition` is empty); its atlas active, or no
+atlas. A cohortmeister is
 eligible when it passes that test itself and every member's spec is
 accepted; its members are listed under it, never offered alone.
 
@@ -59,11 +60,13 @@ each of its members count one each), then the eligible items in
 `ordering.md`'s order and groups (the order carries the levels and the priorities; nothing is re-sorted here), a group's members indented under its
 line: one bullet each with a short description in the session agent's
 words, never the notes re-quoted, the line ending with ` · <n> by command`, from `node <spec skill>/scripts/observed-by.mjs count --item-dir <item folder>` — the count of its externality entries whose observed-by part is a command; the bare call runs no test. Below each, one sentence — "Typing this
-puts `<ref>` in process and builds it under its gates:" — and the go in
-its own fenced code block (offer form):
+puts `<ref>` in process and builds it under its gates:" — and the go on
+its invocation line, its id alone in its box (offer form):
+
+`/roadwork-make <ref>`
 
 ```
-/roadwork-make <ref>
+O<n>
 ```
 
 Each eligible item is its own go, never combined.
@@ -74,7 +77,9 @@ the blocker's state; an item in process names its first unmet gate; a
 built item (in process, every gate met) reads "to be verified and
 archived" with `/roadwork-verify-and-archive <ref>`; a feature without an
 accepted spec names `/roadwork-intentify <ref>` or `/roadwork-specplan
-<ref>` as §0 does; an item with `external` set names what it waits on.
+<ref>` as §0 does; an item with `external` set names what it waits on; an
+item whose atlas is not active names the atlas and its status, with
+`/roadwork-atlas <atlas-slug> status active`.
 
 The empty case — no eligible item in any home — prints the counts and
 the ineligible lines and nothing else, so the Operator sees why nothing
@@ -86,7 +91,7 @@ them.
 Read the item's frontmatter, `spec.md`, `plan.md`, and `GATES.md` if one
 exists.
 
-**The status step** (the rule's section "Externalities and their notices") opens with the tests: for an item with an externality entry (a Dependencies entry another party acts on), in the key or handled, `node <spec skill>/scripts/observed-by.mjs run --item-dir <item folder> --record make` runs first, one line per entry; then, before the refusals: make the status read of the rule's section "Externalities and their notices" for the item, read the item's Dependencies entries from its `spec.md`, and match the answer's elements to the entries by `what` (exact after trimming; an entry no element matches is unmatched, read as open). Then put every entry the key still names to the Operator in one round, each with the receiver's answer — cleared, open, unmatched, unknown or no status URL — a receiver's cleared said and recommended, never acted on, and the word that clears it, `D<n> handled: <what now exists>`, one per entry; an entry already cleared on the item is not in the key and not asked. The round puts every externality entry, its line carrying both answers, `D<n> — <what> — the receiver: <answer> — the test: pass | fail, <answer> | your word`; a handled entry's line opens `handled <date>:` and takes no word, its receiver's answer the status read's element matched by `what`, `unmatched` where none. The round takes the form for a message waiting on more than one word: the first block `/roadwork-make <ref>` first, then all the words joined with " and " (the make's own words, no `given`); then its "except:" twin (the same words joined with " and ", then `except:`, no invocation, the Operator listing after the colon the entries they answer differently); then one block per entry. Each word, in one act, writes `**External cleared (<date>, the Operator):** "<their words>" — <what now exists>` on the item file (their words those typed after the colon), rewrites the `external` key without that entry's sentence (emptied when none remains), and makes the notice of the rule's section for that entry — its record written as the spec skill's §4 writes it on set, with `set-date` the `**External set**` line's date at midnight UTC, `cleared-date` the clock and `cleared-words` their words — its one result line said. The make makes both calls, the status read and the notice, by the config skill's shipped script `scripts/externality.mjs` as its default and says so in one line of the reply; another means where the Operator names one. The make runs in the same turn when the key is empty, and refuses below otherwise.
+**The status step** (the rule's section "Externalities and their notices") opens with the tests: for an item with an externality entry (a Dependencies entry another party acts on), in the key or handled, `node <spec skill>/scripts/observed-by.mjs run --item-dir <item folder> --record make` runs first, one line per entry; then, before the refusals: make the status read of the rule's section "Externalities and their notices" for the item, read the item's Dependencies entries from its `spec.md`, and match the answer's elements to the entries by `what` (exact after trimming; the answer is newest first and may carry several elements for one entry's `what`, the newest, the first in the answer, telling its state; an entry no element matches is unmatched, read as open). Then put every entry the key still names to the Operator in one round, each with the receiver's answer — cleared, open, unmatched, unknown or no status URL — a receiver's cleared said and recommended, never acted on, and the word that clears it, `D<n> handled: <what now exists>`, one per entry; an entry already cleared on the item is not in the key and not asked. The round puts every externality entry, its line carrying both answers, `D<n> — <what> — the receiver: <answer> — the test: pass | fail, <answer> | your word`; a handled entry's line opens `handled <date>:` and takes no word, its receiver's answer the status read's newest element matched by `what`, `unmatched` where none. The round takes the form for a message waiting on more than one word: the first block `/roadwork-make <ref>` first, then all the words joined with " and " (the make's own words, no `given`); then its "except:" twin (the same words joined with " and ", then `except:`, no invocation, the Operator listing after the colon the entries they answer differently); then one block per entry. Each word, in one act, writes `**External cleared (<date>, the Operator):** "<their words>" — <what now exists>` on the item file (their words those typed after the colon), rewrites the `external` key without that entry's sentence (emptied when none remains), and makes the notice of the rule's section for that entry — its record written as the spec skill's §4 writes it on set, with `set-date` the `**External set**` line's date at midnight UTC, `cleared-date` the clock and `cleared-words` their words — its one result line said. The make makes both calls, the status read and the notice, by the config skill's shipped script `scripts/externality.mjs` as its default and says so in one line of the reply; another means where the Operator names one. The make runs in the same turn when the key is empty, and refuses below otherwise.
 
 Refuse, naming the reason, and stop when:
 
@@ -101,9 +106,29 @@ Refuse, naming the reason, and stop when:
   chain; offer `/roadwork-intentify` or `/roadwork-specplan` as the next step instead.
 - `in-process` is already set — the item is on the road; say since when
   and offer `/roadwork-verify-and-archive <ref>` or to continue the existing ledger.
+- the item's atlas is not active — pending or suspended, its status read as
+  the constitution's bullet "Atlases" says, from the item's Destination line
+  through that destination's `atlas` key; a cohortmeister's through its
+  members' Destination line. An item under no atlas is touched by
+  no status, and its reply names none. The test stands after the in-process
+  test: a work item in process is never refused by its atlas's status, and the
+  make continues its ledger under every status. Not active, no go is given;
+  the reply reads:
+
+  ```
+  Refused: the atlas <atlas-slug> is <status>; no go is given to <ref>.
+  ```
+
+  **O1** — Typing this shows the atlas's checklist, then activates it on your word:
+
+  `/roadwork-atlas <atlas-slug> status active`
+
+  ```
+  O1
+  ```
 - `blocked-by` names a **cohortmeister** (`feature/cm-…`) — the item is a
   cohort member: refuse and offer `/roadwork-make <CM>`; proceed alone
-  only when the Operator says so in words (the override — a low-impact
+  only when the Operator says so in words (the proceed word — a low-impact
   decision, not recorded), then treat the member as standalone for this
   run.
 
@@ -193,7 +218,7 @@ set), the build is orchestrated, not solo:
 ## 4. Hand back
 
 - **ALL MET:** say so with the measured count, name where the work
-  went, and end with the offer — `/roadwork-verify-and-archive <ref>` — one invocation in its own code block, preceded by its sentence (offer form), never
+  went, and end with the offer — `/roadwork-verify-and-archive <ref>` — one offer — its sentence, its invocation line and its box (offer form), never
   invoked.
 - **Anything else** (unmet, abandoned, awaiting an owner decision): a
   handoff — the unmet and abandoned ids, what each needs, and who decides. Where the run stopped outside the build (§3), the handoff names the stop in one line in the plain word — "a build stopped from outside: G<n>, <what it waits on>" — and says the `gated` key was written. Where a review gate names a demo, the demo is printed whole and verbatim, before the offer. For a documentary item whose product existed before the build (a rewrite), the review gate's hand-back prints the whole document first, the diff after, then "Claims kept unchanged" — the document's lines the diff did not touch, as a list — then "Proposed additions": where the builder found the referent carries something the document does not name, one line each, for the Operator's word, each taken or struck. Every review-gate hand-back repeats the spec's `## Frozen parts` list verbatim under the words "Left unexamined".

@@ -125,7 +125,8 @@ writing a line of spec, assemble the constraints that will bind it:
   writing. Each skill that governs an aspect of the work —
   security, compliance, UX, brand, voice, completion discipline — is
   a constraint on the spec and is named in it. For an item whose work writes code, the builder's code ruleset — `.claude/agents/builder.md`, its Scope section — is a constraint on the Design and is named under Constraints applied; a documentary item is not bound by it.
-- **The destination's intent**: when the item file carries a **Destination:** line, read `destinations/<destination-slug>.intent.md` in the register before a line of spec is written, and, where that intent's Atlas line names an atlas, `atlases/<atlas-slug>/intent.md` as well; the spec's header records each reading on its Destination intent line — the file, the date, what it bound — or `none` for an item under no destination. A destination without an intent file (made before the destination skill wrote one): the line reads `none — the destination has no intent file`, the reply says so in one line and offers `/roadwork-destination <destination-slug>` (its update interviews the intent first), and the run proceeds — the reading is enforced by nothing, as the map is.
+- **The destination's intent**: when the item file carries a **Destination:** line, read `destinations/<destination-slug>.intent.md` in the register before a line of spec is written, and, where that intent's Atlas line names an atlas, `atlases/<atlas-slug>/intent.md` as well, and that atlas's `charter.md` where its folder holds one; the spec's header records each reading on its Destination intent line — the file, the date, what it bound — or `none` for an item under no destination. The charter's reading goes on the header's `Atlas charter:` part, after the Atlas intent; a spec whose Atlas intent part reads `none` carries `Atlas charter: none.`, as does one whose atlas's folder holds no `charter.md` — the file's presence decides, never `atlas.md`'s source line. Whether the spec departs from the charter is the session agent's reading by meaning, with no threshold and no script; in doubt, the skill says so in one line and the Operator decides. This skill never rewrites, edits, moves or interviews the charter. A destination without an intent file (made before the destination skill wrote one): the line reads `none — the destination has no intent file`, the reply says so in one line and offers `/roadwork-destination <destination-slug>` (its update interviews the intent first), and the run proceeds — the reading is enforced by nothing, as the map is.
+  **The folder's charter**, for every work item: with the levels above the work item, before a line of spec is written, the skill reads the folder's charter first — `charter.md` at the roadwork folder's root, its presence deciding — before the atlas's charter where one is read. A work item under no destination is under no atlas, and so is one whose destination names none: for it the folder's charter is the only terms. The rules on both charters are the constitution's bullet "Charters". The reading goes on the header's `Folder charter:` part, after the atlas's part — the file, the date, what it bound; `Folder charter: none.` where the folder holds none. Over a missing charter nothing is asked or refused, and the hand-back offers the charter skill once (§4). Where the two charters differ, the atlas's holds for work under that atlas; following it is no departure. A departure from the folder's charter is named under "Constraints applied" with its reason, as one from an atlas's is. A spec with no folder part stays in form until this skill's reconsideration writes it whole again, which then writes the part; no skill rewrites a spec for the folder part alone.
   Why the intent above: the destination is the level above the item, and its intent says what the destination is for, so the spec is written knowing it — a requirement that serves the item but not its destination is seen before it is built, not after. The destination's intent is read before anything is written; its reading is recorded so the spec says what bound it; one level up is the minimum, not a limitation — the atlas's intent above the destination is read too where the destination names one, and the spec may read further up.
 - **The map**: when the item file carries a **Map:** line, read
   `maps/<map-slug>.md` in the register; the plan's steps follow its Process — a
@@ -133,9 +134,44 @@ writing a line of spec, assemble the constraints that will bind it:
   step with no counterpart keeps its own place — and the spec's Stack
   section names the map's Stack section as its reference, the plan's
   Invokes marks read against it (§2, §3). When the item names no map,
-  say so in one line.
+  say so in one line. For a work item of a job, the map read is the job's
+  version's, `destinations/pre-mapped/<slug>/<n>/map.md`, never `maps/<map-slug>.md`;
+  the job is the item's **Destination:** line, its `job-of` and `job-of-version` giving `<slug>` and `<n>`.
+- **The guidebooks**: read the item file's `**Guidebooks:**` line, then run
+  `node <guidebook skill>/scripts/guidebooks.mjs drawn --item <item folder>`,
+  the item's folder given as an absolute path, a path from the working
+  directory, or a path from the roadwork folder; it prints the guidebooks
+  the item's destination draws on.
+  Read every guidebook the line names and every file `drawn` prints, whole.
+  A line `<slug> — archived` or `<slug> — no such guidebook` is said in
+  one line, that guidebook is not read, and the gathering goes on. Where
+  `drawn` prints `none`, it adds no guidebook to read.
+  If `drawn` prints a refusal, say it in one line and proceed as with
+  `none`; nothing is blocked.
+  The spec names them on its `Guidebooks read:` header line and under
+  Constraints applied; the plan names them on its Stack section's
+  `Guidebooks read:` line. Both `Guidebooks read:` lines list the
+  guidebooks in the order `drawn` prints them, then any other the item file names. A requirement or design that departs from a
+  guidebook read is said in one line, with its reason, in the spec and the
+  hand-back. A guidebook is enforced by nothing: no step blocks, refuses or
+  warns because no guidebook exists, the item file carries no Guidebooks
+  line, or none is drawn on.
 - **The referent**: when the item file carries a **Referent:** line, read it; a referent that resolves to a folder on disk from the project's root is a folder referent, named in the spec as a source by that path; any other is a named referent, and the spec names, per item, the listing the check reads for it (`--listing`); an item without the line has `Referent: none`.
 - **The standards**: when the settings file names `standards-folders` (`node <config skill>/scripts/config.mjs get standards-folders`, the config skill's read; empty where a project keeps none), read every file in every listed folder, subfolders included — coding standards, brand, styling and the like, in the project's own structure; a file that is not text (an image, a PDF) is named by path as present and not read; each file that bears on the work is a constraint on the spec, named under "Constraints applied" with the file's path and what it constrained; a listed folder that is empty or missing is said there in one line. The intent names the standards that bind; the spec inherits them and adds what the intent did not see.
+- **Coding standards in two places, reading both**:
+  - Read both sources where `standards-folders` is set and a guidebook read carries a `## Coding standards: <language>` part.
+  - Presume the two complementary; read both as guidance.
+  - Which standards file speaks to which language is the session agent's reading.
+  - The two seem to differ when, for one language, both speak to one point and cannot both be followed.
+  - Standards other than coding standards are not compared.
+- **Coding standards in two places, the ruling**:
+  - Read every `**Standards ruling**` line already on the item file; a difference it rules is not asked again.
+  - Name each ruling read under the spec's Constraints applied, with what it settled.
+  - Put each other seeming difference as one numbered question, quoting both passages with their paths, in the gap round of §2b, which runs for it.
+  - Give that question no recommendation: the ruling is the Operator's, the one exception to one recommendation per question; settle nothing silently.
+  - Append the ruling at the end of the item file, as its other dated lines are: `**Standards ruling (<date>, the Operator):** "<their words>" — <the guidebook's path>; <the standards file's path>`, both paths from the project's root, such as `roadwork/guidebooks/<slug>.md; standards/<file>`.
+  - A ruling holds for this item alone; it reaches no other work item.
+  - No skill writes to a guidebook or a standards folder because of a ruling.
 - **The codebase**: the files, configs, scripts and records the change
   touches; what other items in `roadwork/todo/` and `roadwork/feature/`
   already claim, and the item's own frontmatter — every `blocked-by` and
@@ -169,8 +205,9 @@ Replace the stub whole. Form:
 # Spec: <title from intent.md>
 Status: proposed. From: intent.md accepted <date>. Author: the session agent for <owner>.
 Skills in force: <name, …, as installed in `.claude/skills/` on <date>>. Law in force: <the law's file, rules matched>.
-Destination intent: <destinations/<destination-slug>.intent.md read <date> — what it bound> | none. Atlas intent: <atlases/<atlas-slug>/intent.md read <date> — what it bound> | none.
+Destination intent: <destinations/<destination-slug>.intent.md read <date> — what it bound> | none. Atlas intent: <atlases/<atlas-slug>/intent.md read <date> — what it bound> | none. Atlas charter: <atlases/<atlas-slug>/charter.md read <date> — what it bound> | none. Folder charter: <charter.md read <date> — what it bound> | none.
 Referent: <path or name> — <what it bound> | none
+Guidebooks read: `<guidebook-slug>`, `<guidebook-slug>` | none
 
 ## Problem restated
 <one line, then bullets, from the intent, in its terms>
@@ -199,7 +236,7 @@ Reference: the map <map-slug>'s Stack section | the requirements file's Stack se
 Changes of this spec: <its extensions or modifications of the reference> | none
 
 ## Constraints applied
-<each skill and law that shaped the design, and how — one line each; the destination's and the atlas's intent where either constrained>
+<each skill and law that shaped the design, and how — one line each; the destination's and the atlas's intent where either constrained; the atlas's charter where it constrained, and each departure from it, with its reason; the folder's charter where it constrained, and each departure from it, with its reason; each guidebook read, by path, and what it constrained or that it added no rule; each departure from one, with its reason; each standards ruling read from the item file, and what it settled>
 
 ## Dependencies
 D1. <what must be true> — who acts: <the party or the item> — observed by: `<a command>` | <a named human observation> [supported: …]
@@ -232,7 +269,7 @@ the intent did not give, unless marked `[proposed]`. A Dependencies entry is tag
 
 **The Stack section.** The Reference line names what the plan's marks
 are read against: the map's Stack section where the item carries a Map
-line (`maps/<map-slug>.md`), the destination's requirements file's Stack
+line (`maps/<map-slug>.md`; for a work item of a job, its version's `map.md`), the destination's requirements file's Stack
 section where it carries none and
 `destinations/<destination-slug>.prd.md` has one, `none` where neither;
 the reference is read before the plan is drafted.
@@ -301,7 +338,8 @@ requirement may change only when `intent.md` changed or the evidence
 shows the requirement wrong, and each such line is marked
 **requirement change** for the Operator's acceptance; design, concerns,
 open questions and acceptance criteria may change freely. The rest of
-the file is written whole in the form above; the previous text is not
+the file is written whole in the form above, the header's `Folder charter:`
+part included where the spec had none; the previous text is not
 kept — the register's history holds it. The Dependencies section is
 re-stated from the evidence since; the Stack section is rewritten whole,
 its Reference as it reads then; a cleared or newly set `external` is
@@ -330,11 +368,12 @@ Status: proposed. From: spec.md <date>. Runs under /unlazy.
 (One "lands as" line per step, in the project's own words, the step's prose free beside it: where the step's work goes — a folder, a place in the project's own flow, the register for the register's own records; read by no skill or script.)
 
 ## Stack
+Guidebooks read: `<guidebook-slug>`, `<guidebook-slug>` | none
 Reuses: <the assets relied on, by path — a checker by path and its modes; or "none">
 Creates: <the assets written and where they live; or "none">
 Invokes: <the tools called — an MCP server, a CLI, a host tool, a vendor's service — each followed by its mark: (preferred — <guidebook-slug>) | (preferred — the map's own) | (departure: <reason>) | (departure: the intent's — <where>) | (no preference stated); or "none">
 Changes of this plan: <its extensions or modifications of the spec's Stack reference> | none
-(An asset is what the project holds with a path in the tree; a tool is a capability invoked from outside it — kept in the tree is an asset, callable only is a tool. Created assets live in the item's folder. Anything missing today is named on its line as a dependency: a `blocked-by` or an item of its own, before the go. A small item-only asset is a step of the plan; a reused one is its own item and a `blocked-by`; the plan says which. The marks are read against the spec's Stack Reference, on the Invokes line only: preferred — the reference names this tool for this purpose, from a guidebook's copied Stack section or from the map's own words; departure — the reference names another tool for the purpose and the plan calls this one, the reason given, proposed in the hand-back and decided by the acceptance; the intent's departure — the reference names another tool for the purpose and the intent's Constraints name this one, the Operator having asked for it, where, named in the hand-back and not proposed; no preference stated — the reference names nothing for the purpose, the reference is none, or no guidebook with a stack has been written; nothing is a departure where there was nothing to depart from. The tools on the Invokes line are separated by semicolons, each tool's mark the last parenthesis of its entry, a reason holding no semicolon. The plan carries no Reference line: the reference is the spec's.)
+(An asset is what the project holds with a path in the tree; a tool is a capability invoked from outside it — kept in the tree is an asset, callable only is a tool. Created assets live in the item's folder. Anything missing today is named on its line as a dependency: a `blocked-by` or an item of its own, before the go. A small item-only asset is a step of the plan; a reused one is its own item and a `blocked-by`; the plan says which. The marks are read against the spec's Stack Reference, on the Invokes line only: preferred — the reference names this tool for this purpose, from a guidebook's copied Stack section or from the map's own words, or the Stack section of a guidebook the destination draws on names it, cited as one copied by a map is, `(preferred — <guidebook-slug>)`; departure — the reference names another tool for the purpose and the plan calls this one, the reason given, proposed in the hand-back and decided by the acceptance; the intent's departure — the reference names another tool for the purpose and the intent's Constraints name this one, the Operator having asked for it, where, named in the hand-back and not proposed; no preference stated — the reference names nothing for the purpose, the reference is none, or no guidebook with a stack has been written; nothing is a departure where there was nothing to depart from. The tools on the Invokes line are separated by semicolons, each tool's mark the last parenthesis of its entry, a reason holding no semicolon. The plan carries no Reference line: the reference is the spec's.)
 
 ## Gates
 - [ ] G1: <outcome of step 1, observable>
@@ -430,11 +469,20 @@ answered or carried forward? **Do not build. Do not start `/unlazy` on
 the plan** until the owner accepts the spec — a human makes that call,
 consulting a technical lead for anything classed as higher risk. Record acceptance as a status line change in `spec.md` and `plan.md`, and in the same act write the Dependencies entries' keys as the rule's Frontmatter bullet says (`blocked-by` on both sides for an entry another item satisfies; `external` and the item file's `**External set**` line for an entry another party satisfies), then the observed-by tests, `node <spec skill>/scripts/observed-by.mjs run --item-dir <item folder> --record acceptance` run, its lines said in the hand-back (acceptance stands whatever they say), then, for each Dependencies entry another party acts on, its notice — the notice of the rule's section "Externalities and their notices", made by whatever means the agent chooses — its record written to a folder made by mkdtemp, never under the item — `what`, `who-acts` and `how-observed` from the entry's `D<n>. <what> — who acts: <party> — observed by: <check>` form split at the two ` — ` labels, its trailing tag left out; `atlas` from the `atlas` key of the item's destination's requirements file, `none` where none; `set-date` the clock as ISO 8601 UTC; `cleared-date` and `cleared-words` null — the notice made with that record, its one result line said in the hand-back — and stop there. Acceptance is not the go: the build starts only when the
 Operator says build or runs `/roadwork-make` (ruling 2026-09-10, after the session agent
-built on "spec accepted" alone). End by offering the next step as one invocation in its own code block, preceded by its sentence (offer form)
+built on "spec accepted" alone). End by offering the next step as one offer — its sentence, its invocation line and its box (offer form)
 — `/roadwork-make <ref> given spec accepted`, the acceptance and the go on one line, or `/roadwork-make <ref>` alone once the spec is accepted — as an offer, never by
 invoking it (every skill in the chain ends this way: Roadwork conventions).
 Directly above that offer, every area of concern its word settles is restated simply.
-End with the back offers as `/roadwork-ingest` §5b computes them — up to five, most recent first, as offers only. Then the fact suffix, by the clock (the glossary's **Fact suffix** entry). As a checkbox list where the host has a question tool, blocks otherwise (the terms table's **Offer form** row).
+Then, where the roadwork folder holds no charter — no `charter.md` at its root — one offer — its sentence, its invocation line and its box: nothing waits on a charter, and the offer runs nothing — "The roadwork folder has no charter; nothing waits on one. Typing this makes one with you:":
+
+`/roadwork-charter folder`
+
+```
+O<n>
+```
+
+Where the folder holds a charter, this offer is not printed. Over a missing charter nothing is asked or refused.
+End with the back offers as `/roadwork-ingest` §5b computes them — up to four, most recent first, as offers only. Then the fact suffix, by the clock (the glossary's **Fact suffix** entry). As a checkbox list where the host has a question tool, blocks otherwise (the terms table's **Offer form** row).
 
 **Files the make will touch.** After the two documents and before the restatement and the offers, under the heading "Files the make will touch", one list: every existing file the make will change and every file it will create, one line each — the path, then in parentheses at most eight words, verb first, what is done to that file, never why. The list is of the project's files the build changes or creates; the chain's own bookkeeping is left out — the item's folder and everything the lifecycle writes there (the item file, the spec's and plan's status lines, the ledger, `base.json`, the checker and its records), the register's `ordering.md` and `working.md`, and any folder a check makes outside the project; a product the build writes elsewhere in the register (a guidebook, a graduated document) is a project file and is listed. Where nothing remains, the list is the one line "none: the build writes only the chain's own records". Drawn from the spec's Design, the plan's "touches:" clauses, the Stack's "Creates:" line and the files the gates' commands name; a file no document names by path is listed by its function, one line per file where the plan knows them one by one, one line for a group otherwise ("Script(s) to sort and combine the data"). Before printing, compare the list to the plan's lines: every path a "touches:" clause, the "Creates:" line or a gate's command names is in it, the excluded bookkeeping apart. The list binds nothing and is printed, never written to a file; the make's hand-back and the archive round do not reprint it.
 

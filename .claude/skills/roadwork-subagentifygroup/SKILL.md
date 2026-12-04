@@ -40,6 +40,25 @@ Every **feature** member of the group in the register by the `group` key;
 todos are left out. Read each member's `feature.md`, `intent.md`,
 `spec.md`, `plan.md`, and the group's block in `ordering.md`.
 
+**The atlas's status.** Read the status of the atlas the group's members
+serve — their Destination line, then that destination's `atlas` key — as
+the constitution's bullet "Atlases" says. A group under no atlas is touched
+by no status. Where the atlas is not active — pending or suspended — no
+stand-in is filed: the call is refused, nothing is written, and the reply
+reads:
+
+```
+Refused: the atlas <atlas-slug> is <status>; no stand-in is filed for <group>.
+```
+
+**O1** — Typing this shows the atlas's checklist, then activates it on your word:
+
+`/roadwork-atlas <atlas-slug> status active`
+
+```
+O1
+```
+
 ## 1. The rubric — score every candidate subgroup
 
 A subgroup is a cohort only if **every** criterion passes; score each
@@ -114,7 +133,7 @@ line.
 
 Save in the register. Reply with: the cohorts and their members; the sequential
 members and why; the CMs filed; the block's new order. End with the
-offer, one invocation in its own code block, preceded by its sentence (offer form), never invoked: the Operator's acceptance of each CM's
+offer, one offer — its sentence, its invocation line and its box (offer form), never invoked: the Operator's acceptance of each CM's
 `spec.md`, then `/roadwork-make <CM>` (or `/roadwork-navsanity
 <group>` first, which now checks cohorts). Then the fact suffix, by the clock (the glossary's **Fact suffix** entry). As a checkbox list where the host has a question tool, blocks otherwise (the terms table's **Offer form** row).
 

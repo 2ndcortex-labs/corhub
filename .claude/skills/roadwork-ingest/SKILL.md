@@ -1,7 +1,7 @@
 ---
 name: roadwork-ingest
 description: Files a todo or feature from the Operator's notes, verbatim, and places it in the ordering.
-when_to_use: Use when the user says /roadwork-ingest, "file a todo", "file a feature", "new feature:", "new todo:", "add to the roadwork", or hands over notes for something to be done later.
+when_to_use: Use when the user says /roadwork-ingest, "file a todo", "file a feature", "new feature:", "new todo:", "add to the roadwork", any plain instruction to do work, or hands over notes for something to be done later.
 argument-hint: <notes> | spark/<item-name> [&& spark/<item-name> …]
 ---
 
@@ -111,6 +111,8 @@ in the Operator's words — never a skill name (Roadwork conventions) — four f
 - `plan.md`: `Not yet scoped.` plus what it is gated on, if anything.
 - `spec.md`: the standard "not yet specified" placeholder.
 
+**Filing from a plain instruction to do work.** When the Operator gives a plain instruction to do work — work as the constitution's bullet "How work enters" defines it — the session agent files the work item itself, by this skill. The instruction, whole and verbatim, is the item's notes, recorded as item 6 records the Operator's initial notes. The status line, item 3, is dated and reads "open — filed from the Operator's instruction; initial notes only, not yet interviewed". The kind is decided by §1's test, as for any filing. After filing, the agent stops and offers the interview, starting nothing else.
+
 ## 4. Place it
 
 Add one line to the register's `ordering.md` — `- <kind>/<item-name> — <one clause
@@ -151,7 +153,7 @@ reply — and never fold one unasked.
 Save in the register. Reply with: the reference, the kind and its
 reason, the frontmatter you set and what you set on other items,
 where the line landed in `ordering.md`, and the "not decided" list, numbered as filed. End
-by offering the next step as one invocation in its own code block, preceded by its sentence (offer form) — `/roadwork-intentify <ref>`, which opens
+by offering the next step as one offer — its sentence, its invocation line and its box (offer form) — `/roadwork-intentify <ref>`, which opens
 with the read-back — as an offer, never by invoking it (every skill in
 the chain ends this way: Roadwork conventions). Then the back offers
 of §5b, on their own lines after the next-step offer. Then the fact suffix, by the clock (the glossary's **Fact suffix** entry). As a checkbox list where the host has a question tool, blocks otherwise (the terms table's **Offer form** row).
@@ -186,11 +188,12 @@ gates unmet) is not in flight and you defer to the back offers guidance in roadw
 Exclude the instant item
 (the one just filed) and the item the primary offer names. Sort by the
 most recent dated entry in the item's files (latest first); tie by
-`ordering.md` position (higher first). Print **up to five**, most recent
+`ordering.md` position (higher first). Print **up to four**, most recent
 first, no heading and no label: for each, one plain sentence — the item,
-what is waiting on it (the state, in plain words), what typing the block
-does — then its fenced code block (three backticks, no language tag),
-`/<skill> <ref>`, using the reference forms of the rule. Related offers combine
+what is waiting on it (the state, in plain words), what typing the offer
+does — then its invocation line, `/<skill> <ref>`, and its fenced code block
+(three backticks, no language tag) holding its id, using the reference forms
+of the rule; a blank line stands above and below the invocation line. Related offers combine
 into one invocation with ` && ` — one sentence for the combined invocation,
 every item named: related means the same skill, the same state, the same batch
 (for verify-and-archive, changes that shipped in the same batch; for

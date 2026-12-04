@@ -1,12 +1,21 @@
 #!/usr/bin/env node
 // roadwork-inventory — prints the inventory page (the skill's §4 form) from the register's files.
 // Usage: node inventory.mjs [--root <register>] [--date <YYYY-MM-DD>] [--filtered-by "<words>" --kept "<reading>" --removed "<reading>" --only <token> [<token> …]]
+//        node inventory.mjs --selftest
 // Reads the register only; writes nothing; fetches nothing; never opens config.json (the config skill's externality.mjs
 // reads `status-url` for each item whose `external` is set, the page's one network call; this script reads no setting).
 // A line in process at a gate the Operator approves (its GATES.md block's APPROVER: line naming the Operator, no CHECK: line)
 // carries `G<n> accepted and <next step>`: from a ledger only gate ids and titles are printed.
+// An intent or a spec is accepted in either of two forms: the line `Status: accepted` anywhere in the file, or the key
+// `status` with the value `accepted` in the header, the block between the two `---` lines that opens the file.
+// Under a done destination's state line it prints the telling, each box under the next id of the page's one sequence; it
+// runs neither offer. A destination whose sanity todo carries the Waypoints part, a route, ends its line with
+// ` · <r> of <m> waypoints reached`; any other prints its line as before.
+// --selftest builds a made-up register under the system's temporary folder, prints its page with this same script and
+// checks it; it prints "OK selftest" and exits 0, or one "FAIL selftest: <what>" line per failure and exits 1.
 // Exit 0 with the page on stdout; exit 1 with the first fault on stderr.
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, dirname, resolve, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -16,6 +25,7 @@ const fail = (m) => { process.stderr.write(`inventory: ${m}\n`); process.exit(1)
 
 // --- options ---------------------------------------------------------------
 const argv = process.argv.slice(2);
+if (argv.length === 1 && argv[0] === '--selftest') selftest();
 const opt = { only: null };
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
@@ -60,7 +70,9 @@ function frontmatter(text) {
 }
 const heading = (text) => { const m = text.match(/^# (.*)$/m); return m ? m[1].trim() : ''; };
 const firstLine = (text) => (text.split('\n').find((l) => l.trim() !== '') || '').trim();
-const isAccepted = (text) => /Status:\s*accepted/.test(text);
+// The header's value is taken with one pair of quotes, double or single, or with none; anything after it is not accepted.
+const headerAccepted = (text) => String(frontmatter(text).status ?? '').replace(/^'(.*)'$/, '$1') === 'accepted';
+const isAccepted = (text) => /Status:\s*accepted/.test(text) || headerAccepted(text);
 const intentPlaceholder = (text) => firstLine(text).startsWith('_Not yet interviewed');
 const specPlaceholder = (text) => /^_Not yet specified/m.test(text);
 
@@ -81,7 +93,27 @@ function firstSentence(text) {
   const m = para.match(/^(.*?\.)(?:\s|$)/);
   return m ? m[1] : para;
 }
-const atlases = dirs(join(root, 'atlases')).filter((s) => existsSync(join(root, 'atlases', s, 'atlas.md'))).map((slug) => ({ slug, description: firstSentence(read(join(root, 'atlases', slug, 'atlas.md'))) }));
+// The kind: the record's line opening `**Kind:** `, the text up to its last ` (the Operator,`; empty where no such line.
+// A hand-edited line without that tail is read whole.
+function kindOf(text) {
+  const line = text.split('\n').find((l) => l.startsWith('**Kind:** '));
+  if (!line) return '';
+  const rest = line.slice('**Kind:** '.length);
+  const i = rest.lastIndexOf(' (the Operator,');
+  return (i >= 0 ? rest.slice(0, i) : rest).trim();
+}
+// The status: the record's first line opening `**Status:** `, the text up to its first ` (`, trimmed, the whole rest where
+// no ` (` stands; `active`, `pending` or `suspended` in lower case only. No such line (an earlier atlas) reads active; any
+// other value reads pending, printed with the tail ` (status line unreadable)`.
+function statusOf(text) {
+  const line = text.split('\n').find((l) => l.startsWith('**Status:** '));
+  if (!line) return 'active';
+  const rest = line.slice('**Status:** '.length);
+  const i = rest.indexOf(' (');
+  const v = (i >= 0 ? rest.slice(0, i) : rest).trim();
+  return ['active', 'pending', 'suspended'].includes(v) ? v : 'pending (status line unreadable)';
+}
+const atlases = dirs(join(root, 'atlases')).filter((s) => existsSync(join(root, 'atlases', s, 'atlas.md'))).map((slug) => { const t = read(join(root, 'atlases', slug, 'atlas.md')); return { slug, description: firstSentence(t), kind: kindOf(t), status: statusOf(t) }; });
 const atlasSlugs = new Set(atlases.map((a) => a.slug));
 
 // --- ordering.md ---------------------------------------------------------------
@@ -113,6 +145,24 @@ const topItems = []; // unnavigated positions: refs in order
 }
 
 // --- destinations -------------------------------------------------------------
+// A pre-mapped destination: its requirements file's header carries `pre-mapped-state`. Its line, in place of the
+// navigation state and with no item counts: `pre-mapped · <state>[, version <n>]`, the version where `pre-mapped-current`
+// holds one; a state none of the three reads as not approved, said by the tail ` (state unreadable)`.
+const PM_STATES = ['not approved', 'approved', 'withdrawn'];
+function premappedLine(fm) {
+  if (!('pre-mapped-state' in fm)) return null;
+  const s = String(fm['pre-mapped-state']);
+  const version = fm['pre-mapped-current'] ? `, version ${fm['pre-mapped-current']}` : '';
+  return PM_STATES.includes(s) ? `pre-mapped · ${s}${version}` : `pre-mapped · not approved${version} (state unreadable)`;
+}
+// A job: its requirements file's header carries both `job-of` and `job-of-version`. Its line adds
+// ` · job of <pre-mapped-slug>, version <n>` after its navigation state; one key without the other reads as ordinary.
+// Each value is taken with one pair of single quotes stripped, as the header's status is.
+const jobSuffix = (fm) => {
+  const of = String(fm['job-of'] ?? '').replace(/^'(.*)'$/, '$1');
+  const version = String(fm['job-of-version'] ?? '').replace(/^'(.*)'$/, '$1');
+  return of && version ? ` · job of ${of}, version ${version}` : '';
+};
 const destinations = [];
 if (isDir(join(root, 'destinations'))) {
   for (const f of readdirSync(join(root, 'destinations')).filter((n) => n.endsWith('.prd.md')).sort()) {
@@ -127,7 +177,7 @@ if (isDir(join(root, 'destinations'))) {
     const struck = blocks.filter((b) => b.slug === slug && b.struck);
     const nav = unstruck.length ? `navigated ${unstruck[0].date}` : struck.length ? 'built, every item archived' : 'not yet navigated';
     const pos = (unstruck[0] || struck[0] || { pos: Infinity }).pos + (unstruck.length ? 0 : 0.5);
-    destinations.push({ slug, priority, atlas, title, nav, block: unstruck[0] || null, pos });
+    destinations.push({ slug, priority, atlas, title, nav, block: unstruck[0] || null, pos, premapped: premappedLine(fm), job: jobSuffix(fm) });
   }
 }
 function destOrder(a, b) {
@@ -231,6 +281,8 @@ function blocksUs(entry) {
 // The status read (the rule's externality standard), once per item whose `external` is set, through the config skill's
 // calling script, which alone reads `status-url`. The answer is matched to the spec's Dependencies entries another party
 // acts on by `what`, exact after trimming; an entry no element matches is open, an element no entry matches ignored.
+// The answer is newest first and may carry several elements for one `what`: the first line seen for a `what` decides,
+// whatever its kind; an `unmatched` first line is not cleared.
 // The item's state is the worst of its entries: unknown over all, then open, cleared only when every entry is.
 const externality = join(here, '..', '..', 'roadwork-config', 'scripts', 'externality.mjs');
 const externalStates = new Map();
@@ -256,7 +308,7 @@ function externalState(it) {
   else if (!lines.length || lines.some((l) => l.startsWith('unknown:'))) s = 'unknown';
   else {
     const got = new Map();
-    for (const l of lines) { const m = l.match(/^(open|cleared): (.*)$/); if (m && got.get(m[2].trim()) !== 'open') got.set(m[2].trim(), m[1]); }
+    for (const l of lines) { const m = l.match(/^(open|cleared|unmatched): (.*)$/); if (m && !got.has(m[2].trim())) got.set(m[2].trim(), m[1]); }
     const whats = dependencyWhats(it);
     s = whats.length && whats.every((w) => got.get(w) === 'cleared') ? 'cleared' : 'open';
   }
@@ -329,6 +381,76 @@ const sparks = dirs(join(root, 'spark')).filter((n) => existsSync(join(root, 'sp
   return { ref: `spark/${name}`, title: heading(text), assignment };
 });
 
+// --- the telling: a done destination (the rule's Destinations bullet) ----------------------------------------------
+// Done: built or not yet navigated, no open work item under its slug, not pre-mapped. Its pointers, read live: the open
+// ideas whose last Destination line names it (as above), its map, the guidebooks written for it; each kind by slug.
+const doneKind = (d) => (d.premapped || items.some((it) => it.folder === d.slug) ? null
+  : d.nav.startsWith('built') ? 'built' : d.nav === 'not yet navigated' ? 'not navigated' : null);
+// shortcut: mirrors guidebooks.mjs `list`'s reading of a guidebook's header (its `parse`, its "written for the destination"
+// case) instead of importing it, as that script runs on load; change both together if that reading changes.
+let writtenFor = null;
+function guidebooksFor(slug) {
+  if (!writtenFor) {
+    writtenFor = new Map();
+    const gb = join(root, 'guidebooks');
+    const names = isDir(gb) ? readdirSync(gb).filter((n) => n.endsWith('.md') && n !== 'CLAUDE.md' && !n.endsWith('.source.md') && !isDir(join(gb, n))) : [];
+    for (const n of names) {
+      const lines = read(join(gb, n)).split(/\r?\n/);
+      const end = lines[0] === '---' ? lines.indexOf('---', 1) : -1;
+      const keys = new Map();
+      for (const l of end > 0 ? lines.slice(1, end) : []) { const m = l.match(/^([A-Za-z0-9_-]+):[ \t]*(.*?)[ \t]*$/); if (m) keys.set(m[1], (m[2].match(/^"(.*)"$/) || [, m[2]])[1]); }
+      const dest = keys.get('destination') || '';
+      if (keys.get('kind') === 'destination' && dest && !keys.get('atlas')) writtenFor.set(dest, [...(writtenFor.get(dest) || []), n.slice(0, -3)].sort());
+    }
+  }
+  return writtenFor.get(slug) || [];
+}
+const pointersOf = (slug) => [
+  ...sparks.filter((s) => s.assignment === `assigned to ${slug}`).map((s) => `the idea \`${s.ref}\``),
+  ...(existsSync(join(root, 'maps', `${slug}.md`)) ? [`its map \`maps/${slug}.md\``] : []),
+  ...guidebooksFor(slug).map((g) => `the guidebook \`${g}\``),
+];
+
+// --- the route: waypoints reached (the rule's Waypoints bullet) ------------------------------------------------------
+// A route: the destination's sanity todo, todo/<slug>/<slug>-sanity/todo.md or the same under archive/, carries the line
+// `- **Waypoints:**` followed by numbered lines `<n>. <name> — <references>`. A waypoint's work items: every work item under
+// todo/<slug>/ and feature/<slug>/, archive/ included, whose `**Waypoint:** <name>` line names it, exact after trimming.
+// Reached: at least one such work item, and every one archived: its folder under archive/, whatever its disposition key.
+// Returns { r, m }, or null for a plain breakdown (no sanity todo, no part, or a part with no line).
+function waypointsOf(slug) {
+  const check = [join(root, 'todo', slug, `${slug}-sanity`, 'todo.md'), join(root, 'todo', slug, 'archive', `${slug}-sanity`, 'todo.md')].find((p) => existsSync(p));
+  if (!check) return null;
+  const lines = read(check).split('\n');
+  const at = lines.findIndex((l) => l.trim() === '- **Waypoints:**');
+  if (at < 0) return null;
+  const names = [];
+  for (let i = at + 1; i < lines.length; i++) {
+    const m = lines[i].match(/^\s*\d+\. (.*)$/);
+    if (!m) break;
+    const k = m[1].indexOf(' — ');
+    names.push((k < 0 ? m[1] : m[1].slice(0, k)).trim());
+  }
+  if (!names.length) return null;
+  const under = new Map(names.map((n) => [n, []])); // name -> [archived?]
+  for (const kind of ['todo', 'feature']) {
+    for (const [sub, archived] of [['', false], ['archive', true]]) {
+      const base = join(root, kind, slug, sub);
+      for (const name of dirs(base)) {
+        const file = join(base, name, `${kind}.md`);
+        if (!existsSync(file)) continue;
+        const text = read(file);
+        const wl = text.split('\n').find((l) => l.startsWith('**Waypoint:**'));
+        if (!wl) continue;
+        const w = wl.slice('**Waypoint:**'.length).trim();
+        if (under.has(w)) under.get(w).push(archived);
+      }
+    }
+  }
+  const r = names.filter((n) => under.get(n).length > 0 && under.get(n).every(Boolean)).length;
+  return { r, m: names.length };
+}
+const routeTail = (slug) => { const w = waypointsOf(slug); return w ? ` · ${w.r} of ${w.m} waypoints reached` : ''; };
+
 // --- the filter --------------------------------------------------------------------
 const only = opt.only ? new Set(opt.only) : null;
 const keepItem = (it) => !only || only.has(it.ref);
@@ -367,10 +489,25 @@ function bullets(rows) {
   }
 }
 const emptied = (rows) => rows.length > 0 && !rows.some(({ it }) => keepItem(it));
-const destinationRows = (d) => (d.nav === 'not yet navigated' ? [] : orderedItems(d.slug, d.block ? d.block.items : []));
+const destinationRows = (d) => (d.premapped || d.nav === 'not yet navigated' ? [] : orderedItems(d.slug, d.block ? d.block.items : []));
+// The telling under a done destination's state line, on the bare page and the filtered page alike: its line, the pointer
+// line where a pointer exists, then each offer's sentence under the next id of the page's one sequence, and its box.
+function tellingLines(d) {
+  const kind = doneKind(d);
+  if (!kind) return;
+  out.push(kind === 'built' ? `${d.slug} is built: every work item of it is archived.` : `${d.slug} has no work items: it was never navigated.`);
+  const ptrs = pointersOf(d.slug);
+  if (ptrs.length) out.push(`Still pointing at it: ${ptrs.join(', ')}.`);
+  out.push('');
+  const offer = (sentence, box) => out.push(`**O${++id}** ${sentence}`, '```', box, '```', '');
+  if (kind === 'not navigated') offer(`Typing this turns \`${d.slug}\` into a group of items with its sanity todo:`, `/roadwork-nav-to-destination ${d.slug}`);
+  offer(`Typing this archives ${d.slug} (to move its intent, requirements document and source to the archive):`, `/roadwork-destination ${d.slug} archive`);
+}
 function destinationLines(d) {
+  if (d.premapped) { out.push(`### ${d.slug} — ${d.title}`, d.premapped, ''); return; }
   const rows = destinationRows(d);
-  out.push(`### ${d.slug} — ${d.title}`, `${d.nav} · ${count(rows.length, 'open item', 'open items')} · ${ready(rows)} ready`, '');
+  out.push(`### ${d.slug} — ${d.title}`, `${d.nav}${d.job} · ${count(rows.length, 'open item', 'open items')} · ${ready(rows)} ready${routeTail(d.slug)}`, '');
+  tellingLines(d);
   if (d.nav === 'not yet navigated') return;
   bullets(rows);
   out.push('');
@@ -388,9 +525,14 @@ const atlasRank = (a) => { const ps = destinations.filter((d) => d.atlas === a.s
 atlases.sort((a, b) => { const ra = atlasRank(a), rb = atlasRank(b); if (ra !== rb) { if (ra === null) return 1; if (rb === null) return -1; return rb - ra; } return a.slug < b.slug ? -1 : 1; });
 for (const a of atlases) {
   const ds = destinations.filter((d) => d.atlas === a.slug);
-  const nav = ds.filter((d) => d.nav.startsWith('navigated')).length;
-  const built = ds.filter((d) => d.nav.startsWith('built')).length;
-  out.push(`## Atlas: ${a.slug}`, `_${a.description || '(no description)'}_`, '', `${count(ds.length, 'open destination', 'open destinations')} · ${nav} navigated${built ? ` · ${built} built` : ''}`);
+  const open = ds.filter((d) => !d.premapped); // pre-mapped ones are never open destinations awaiting navigation
+  const nav = open.filter((d) => d.nav.startsWith('navigated')).length;
+  const built = open.filter((d) => d.nav.startsWith('built')).length;
+  const pm = ds.length - open.length;
+  out.push(`## Atlas: ${a.slug}`, `_${a.description || '(no description)'}_`);
+  if (a.kind) out.push(`kind: ${a.kind}`);
+  out.push(`status: ${a.status}`);
+  out.push('',`${count(open.length, 'open destination', 'open destinations')} · ${nav} navigated${built ? ` · ${built} built` : ''}${pm ? ` · ${pm} pre-mapped` : ''}`);
   const withItems = ds.map(destinationRows).filter((rows) => rows.length);
   if (only && withItems.length && withItems.every(emptied)) out.push('- no keyword-filtered items found');
   out.push('');
@@ -415,3 +557,186 @@ out.push('## Ideas parked for later');
   else for (const s of kept) out.push(`- \`${s.ref}\` · ${s.title} · ${s.assignment}`);
 }
 process.stdout.write(out.join('\n') + '\n');
+
+// --- selftest: a made-up register, one work item per check, its page printed by this script and read back ---------
+function selftest() {
+  const base = mkdtempSync(join(tmpdir(), 'roadwork-inventory-selftest-'));
+  const reg = join(base, 'roadwork');
+  const headerForm = '---\ntitle: "made up"\nstatus: accepted\naccepted: "2026-01-01"\n---\n\nWanted.\n';
+  const lineForm = '# Intent: made up\nStatus: accepted 2026-01-01.\n\nWanted.\n';
+  const noSpec = '_Not yet specified — placeholder by the Roadwork conventions; `/roadwork-specplan` writes this file._\n';
+  const made = [
+    { name: 'made-up-header-form', intent: headerForm, spec: noSpec },
+    { name: 'made-up-line-form', intent: lineForm, spec: noSpec },
+    { name: 'made-up-draft-quoting', intent: '---\ntitle: "made up"\n---\n# Intent: made up\n\nA draft; the next line is text, not its header.\n\nstatus: accepted\n', spec: noSpec },
+    { name: 'made-up-spec-line-form', intent: headerForm, spec: '# Spec: made up\nStatus: accepted 2026-01-01.\n' },
+    { name: 'made-up-spec-header-form', intent: lineForm, spec: "---\nstatus: 'accepted'\n---\n# Spec: made up\n" },
+    { name: 'made-up-blocked', intent: headerForm, spec: '# Spec: made up\nStatus: accepted 2026-01-01.\n', blockedBy: 'todo/made-up-draft-quoting' },
+  ];
+  mkdirSync(reg, { recursive: true });
+  writeFileSync(join(reg, 'ordering.md'), '# Ordering\n\n' + made.map((m) => `- todo/${m.name} — made up\n`).join(''));
+  for (const m of made) {
+    const dir = join(reg, 'todo', 'unnavigated', m.name);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'todo.md'), `---\nblocker: no\nblocking: []\nblocked-by: [${m.blockedBy || ''}]\nexternal: ""\ngroup: []\nin-process: ""\ngated: ""\ndisposition: ""\nroad-level: ""\n---\n# ${m.name}\n`);
+    writeFileSync(join(dir, 'intent.md'), m.intent);
+    writeFileSync(join(dir, 'spec.md'), m.spec);
+    writeFileSync(join(dir, 'plan.md'), 'Not yet scoped.\n');
+  }
+  // Five open atlases: one whose record carries a kind holding " (" and a status line; one without a kind line or a
+  // status line (an earlier atlas); one whose status line holds a value outside the three; one whose words hold " (";
+  // one with two status lines, the first counting. One retired atlas under atlases/archive/, named by a destination
+  // that must print under "No atlas".
+  const record = (title, kindLine, statusLine = '') => `# Atlas: ${title}\n_Atlas, made 2026-01-01 by /roadwork-atlas; open until retired._\n\n**charter.md:** none given at creation\n${kindLine}${statusLine}\n_Description derived from vision.md by /roadwork-atlas, 2026-01-01; the Operator may rewrite it._\nThe ${title} is made up. Nothing else.\n`;
+  for (const [slug, kindLine, statusLine] of [
+    ['made-up-with-kind', '**Kind:** dock upkeep (spring) (the Operator, 2026-01-01)\n', '**Status:** suspended (the Operator, 2026-01-01: "/roadwork-atlas made-up-with-kind status suspended")\n'],
+    ['made-up-without-kind', '', ''],
+    ['made-up-unreadable', '**Kind:** audit (the Operator, 2026-01-01)\n', '**Status:** paused (the Operator, 2026-01-01: "hold it")\n'],
+    ['made-up-words-with-paren', '', '**Status:** active (the Operator, 2026-01-01: "x (y)")\n'],
+    ['made-up-two-lines', '', '**Status:** suspended (the Operator, 2026-01-01: "first")\n**Status:** active (the Operator, 2026-01-01: "second")\n'],
+    ['archive/made-up-retired', '', '**Status:** suspended (the Operator, 2026-01-01: "/roadwork-atlas made-up-retired status suspended")\n'],
+  ]) {
+    mkdirSync(join(reg, 'atlases', slug), { recursive: true });
+    writeFileSync(join(reg, 'atlases', slug, 'atlas.md'), record(basename(slug), kindLine, statusLine));
+  }
+  mkdirSync(join(reg, 'destinations'), { recursive: true });
+  writeFileSync(join(reg, 'destinations', 'made-up-under-retired.prd.md'), '---\nbucket-list-priority: 5\natlas: "made-up-retired"\n---\n# Destination: made up under a retired atlas\n');
+  // A pre-mapped destination, approved at version 1 (its version folder a copy of the draft), beside an ordinary one,
+  // under one active atlas; and one under no atlas whose state is none of the three.
+  mkdirSync(join(reg, 'atlases', 'made-up-pier'), { recursive: true });
+  writeFileSync(join(reg, 'atlases', 'made-up-pier', 'atlas.md'), record('made-up-pier', '', '**Status:** active (the Operator, 2026-01-01: "go")\n'));
+  const pmPrd = '---\nbucket-list-priority: 4\natlas: "made-up-pier"\npre-mapped-state: approved\npre-mapped-current: 1\n---\n# Destination: the pier swept\n\n## Approvals\n- version 1 — approved 2026-01-01, the Operator: "approve"\n\n## Changelog\n- 2026-01-01: made.\n';
+  const pmDraft = { 'intent.md': '# Intent: the pier swept\nStatus: accepted 2026-01-01.\n', 'prd.md': pmPrd, 'map.md': '# Map: the pier swept\n' };
+  writeFileSync(join(reg, 'destinations', 'made-up-pier-sweeping.intent.md'), pmDraft['intent.md']);
+  writeFileSync(join(reg, 'destinations', 'made-up-pier-sweeping.prd.md'), pmPrd);
+  mkdirSync(join(reg, 'maps'), { recursive: true });
+  writeFileSync(join(reg, 'maps', 'made-up-pier-sweeping.md'), pmDraft['map.md']);
+  mkdirSync(join(reg, 'destinations', 'pre-mapped', 'made-up-pier-sweeping', '1'), { recursive: true });
+  for (const [f, text] of Object.entries(pmDraft)) writeFileSync(join(reg, 'destinations', 'pre-mapped', 'made-up-pier-sweeping', '1', f), text);
+  writeFileSync(join(reg, 'destinations', 'made-up-pier-dredging.prd.md'), '---\nbucket-list-priority: 3\natlas: "made-up-pier"\n---\n# Destination: the pier dredged\n');
+  // A job of the pre-mapped one at version 1, and a destination with one key of the pair set, which reads as ordinary.
+  writeFileSync(join(reg, 'destinations', 'made-up-pier-job.prd.md'), '---\nbucket-list-priority: 4\natlas: "made-up-pier"\njob-of: made-up-pier-sweeping\njob-of-version: 1\n---\n# Destination: the pier swept for the north quay\nJob of made-up-pier-sweeping, version 1; all else is as that version says.\n\n## What differs\n- The north quay only.\n');
+  writeFileSync(join(reg, 'destinations', 'made-up-pier-half.prd.md'), '---\nbucket-list-priority: 1\natlas: "made-up-pier"\njob-of: made-up-pier-sweeping\njob-of-version: ""\n---\n# Destination: the pier half pointed\n');
+  writeFileSync(join(reg, 'destinations', 'made-up-pier-quoted.prd.md'), "---\nbucket-list-priority: 1\natlas: \"\"\njob-of: made-up-pier-sweeping\njob-of-version: ''\n---\n# Destination: the pier half pointed in single quotes\n");
+  writeFileSync(join(reg, 'destinations', 'made-up-pier-painting.prd.md'), '---\nbucket-list-priority: 2\natlas: ""\npre-mapped-state: pending review\npre-mapped-current: ""\n---\n# Destination: the pier painted\n');
+  const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--root', reg, '--date', '2026-01-01'], { encoding: 'utf8' });
+  const lines = (r.stdout || '').split('\n');
+  const failures = [];
+  const ok = (cond, what) => { if (!cond) failures.push(what); };
+  ok(r.status === 0, `the page: exit ${r.status}: ${(r.stderr || '').trim()}`);
+  // A work item's first line, and the invocation in the block under it, or null where it carries none.
+  const lineOf = (name) => lines.find((l) => l.startsWith('- ') && l.includes(`\`todo/${name}\``)) || '';
+  const offerOf = (name) => { const i = lines.indexOf(lineOf(name)); return i >= 0 && lines[i + 2] === '  ```' ? lines[i + 3].trim() : null; };
+  ok(lineOf('made-up-header-form').includes('**intent accepted**'), 'A1: an intent with status: accepted in its header reads as accepted');
+  ok(lineOf('made-up-line-form').includes('**intent accepted**'), 'A2: an intent with the older line reads as accepted');
+  ok(lineOf('made-up-draft-quoting').includes('**intent drafted, not accepted**'), 'A3: a drafted intent quoting the lower-case words in its text reads as drafted');
+  ok(offerOf('made-up-header-form') === '/roadwork-specplan todo/made-up-header-form', 'A4: an accepted intent with a placeholder spec is offered its spec');
+  ok(lineOf('made-up-spec-line-form').includes('**awaits the go**') && offerOf('made-up-spec-line-form') === '/roadwork-make todo/made-up-spec-line-form', 'A5: an accepted spec in the line form shows awaits the go');
+  ok(lineOf('made-up-spec-header-form').includes('**awaits the go**') && offerOf('made-up-spec-header-form') === '/roadwork-make todo/made-up-spec-header-form', 'A5: an accepted spec in the header form shows awaits the go');
+  ok(lineOf('made-up-blocked').includes('awaits the go · blocked by `todo/made-up-draft-quoting` (intent drafted, not accepted)') && offerOf('made-up-blocked') === null, 'A5a: a blocked one shows its blocker after the state and carries no go offer');
+  const atlasAt = (slug) => lines.indexOf(`## Atlas: ${slug}`);
+  const w = atlasAt('made-up-with-kind'), wo = atlasAt('made-up-without-kind');
+  ok(w >= 0 && lines[w + 1] === '_The made-up-with-kind is made up._' && lines[w + 2] === 'kind: dock upkeep (spring)', 'A7: an atlas whose record carries a kind prints `kind: <kind>` whole directly under its description');
+  ok(wo >= 0 && lines[wo + 1] === '_The made-up-without-kind is made up._' && !lines[wo + 2].startsWith('kind: '), 'A8: an atlas without a kind prints no kind line');
+  ok(w >= 0 && lines[w + 3] === 'status: suspended' && lines[w + 4] === '', 'A9: an atlas with a status line prints `status: <status>` directly under its kind line');
+  ok(wo >= 0 && lines[wo + 2] === 'status: active' && lines[wo + 3] === '', 'A10: an atlas without a status line, an earlier atlas, prints `status: active` directly under its description');
+  const u = atlasAt('made-up-unreadable');
+  ok(u >= 0 && lines[u + 2] === 'kind: audit' && lines[u + 3] === 'status: pending (status line unreadable)', 'A11: a status line whose value is outside the three prints `status: pending (status line unreadable)`');
+  const p = atlasAt('made-up-words-with-paren'), t = atlasAt('made-up-two-lines');
+  ok(p >= 0 && lines[p + 2] === 'status: active', 'A13: a status line whose quoted words hold " (" reads its value up to the first " (": `status: active`');
+  ok(t >= 0 && lines[t + 2] === 'status: suspended', 'A14: of two status lines the first counts: `status: suspended`');
+  const noAtlas = lines.indexOf('## No atlas');
+  ok(atlasAt('made-up-retired') < 0 && noAtlas >= 0 && lines.indexOf('### made-up-under-retired — made up under a retired atlas') > noAtlas, 'A12: a retired atlas in atlases/archive/ prints no heading, and a destination naming it prints under "No atlas"');
+  const under = (h) => { const i = lines.indexOf(h); return i >= 0 ? lines[i + 1] : null; };
+  const pier = atlasAt('made-up-pier');
+  ok(under('### made-up-pier-sweeping — the pier swept') === 'pre-mapped · approved, version 1', 'A15: a pre-mapped destination prints `pre-mapped · <state>, version <n>` in place of the navigation state, with no item counts');
+  ok(under('### made-up-pier-dredging — the pier dredged') === 'not yet navigated · 0 open items · 0 ready', 'A16: an ordinary destination beside it prints as before');
+  ok(pier >= 0 && lines[pier + 4] === '3 open destinations · 0 navigated · 1 pre-mapped', 'A17: the atlas counts leave the pre-mapped one out of its open destinations and add ` · <p> pre-mapped`; a job counts as open');
+  ok(under('### made-up-pier-job — the pier swept for the north quay') === 'not yet navigated · job of made-up-pier-sweeping, version 1 · 0 open items · 0 ready', 'A19: a job (job-of and job-of-version both set) adds ` · job of <pre-mapped-slug>, version <n>` after its navigation state');
+  ok(under('### made-up-pier-half — the pier half pointed') === 'not yet navigated · 0 open items · 0 ready', 'A20: a destination with one key of the pair set prints as an ordinary one');
+  ok(under('### made-up-pier-quoted — the pier half pointed in single quotes') === 'not yet navigated · 0 open items · 0 ready', 'A21: a single-quoted empty key reads as unset, so the pair is half-set and prints as an ordinary one');
+  ok(under('### made-up-pier-painting — the pier painted') === 'pre-mapped · not approved (state unreadable)' && lines.indexOf('### made-up-pier-painting — the pier painted') > noAtlas, 'A18: under "No atlas", a state none of the three reads as not approved, said on its line');
+  ok(lines.includes('6 open work items · 1 await interview · 2 intent accepted · 2 await the go · 0 in process · 1 blocked · 0 external · 0 gated'), 'A6: the counts line matches those states');
+  // The telling (the rule's Destinations bullet), on a second made-up register so the cases above keep their page: a built
+  // destination with every pointer kind and decoys beside them, a never-navigated one, a pre-mapped one, one holding an
+  // open work item (pointers and all), one archived.
+  const reg2 = join(base, 'telling', 'roadwork');
+  const put = (rel, text) => { mkdirSync(dirname(join(reg2, rel)), { recursive: true }); writeFileSync(join(reg2, rel), text); };
+  const prd = (title, keys = '') => `---\nbucket-list-priority: 5\natlas: ""\n${keys}---\n# Destination: ${title}\n`;
+  const todo = (disposition) => `---\nblocker: no\nblocking: []\nblocked-by: []\nexternal: ""\ngroup: []\nin-process: ""\ngated: ""\ndisposition: "${disposition}"\nroad-level: ""\n---\n# made up\n`;
+  const gbHead = (kind, atlas, destination) => `---\nkind: ${kind}\natlas: "${atlas}"\ndestination: "${destination}"\n---\n# Guidebook: made up\n`;
+  put('ordering.md', '# Ordering\n\n- ~~made-up-built-2026-01-01 — made up — destination: made-up-built~~\n  - ~~todo/made-up-built-done — done~~\n');
+  put('destinations/made-up-built.prd.md', prd('the built one'));
+  put('destinations/made-up-never.prd.md', prd('the never one'));
+  put('destinations/made-up-open.prd.md', prd('the open one'));
+  put('destinations/made-up-pm.prd.md', prd('the pre-mapped one', 'pre-mapped-state: approved\npre-mapped-current: 1\n'));
+  put('destinations/archive/made-up-gone.prd.md', prd('the gone one'));
+  put('todo/made-up-built/archive/made-up-built-done/todo.md', todo('shipped'));
+  for (const [f, text] of Object.entries({ 'todo.md': todo(''), 'intent.md': '_Not yet interviewed — placeholder._\n', 'spec.md': noSpec, 'plan.md': 'Not yet scoped.\n' })) put(`todo/made-up-open/made-up-open-task/${f}`, text);
+  put('spark/made-up-built-idea/idea.md', '# An idea\n\n**Destination:** made-up-built\n');
+  put('spark/made-up-built-bell/idea.md', '# A bell\n\n**Destination:** made-up-never\n**Destination:** made-up-built\n');
+  put('spark/archive/made-up-built-old/idea.md', '# An old idea\n\n**Destination:** made-up-built\n');
+  put('spark/made-up-open-idea/idea.md', '# An idea for the open one\n\n**Destination:** made-up-open\n');
+  put('maps/made-up-built.md', '# Map\n');
+  put('maps/made-up-open.md', '# Map\n');
+  put('maps/archive/made-up-never.md', '# Map, retired\n');
+  put('guidebooks/made-up-built-guide.md', gbHead('destination', '', 'made-up-built'));
+  put('guidebooks/made-up-atlas-guide.md', gbHead('atlas', 'made-up-built', ''));
+  put('guidebooks/archive/made-up-built-old.md', gbHead('destination', '', 'made-up-built'));
+  put('guidebooks/outgoing/made-up-built-away.md', gbHead('destination', '', 'made-up-built'));
+  put('guidebooks/made-up-open-guide.md', gbHead('destination', '', 'made-up-open'));
+  const page2 = (extra = []) => spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--root', reg2, '--date', '2026-01-01', ...extra], { encoding: 'utf8' });
+  const r2 = page2(), f2 = page2(['--filtered-by', 'nothing', '--kept', 'nothing', '--only', 'spark/none']);
+  ok(r2.status === 0 && f2.status === 0, `the telling page: exit ${r2.status}, filtered ${f2.status}: ${(r2.stderr || f2.stderr || '').trim()}`);
+  const L2 = (r2.stdout || '').split('\n'), F2 = (f2.stdout || '').split('\n');
+  const section = (L, slug) => { const i = L.findIndex((l) => l.startsWith(`### ${slug} — `)); if (i < 0) return []; let j = i + 1; while (j < L.length && !/^#{1,3} /.test(L[j])) j++; return L.slice(i, j); };
+  const sb = section(L2, 'made-up-built'), sn = section(L2, 'made-up-never');
+  const builtLine = 'made-up-built is built: every work item of it is archived.', nnLine = 'made-up-never has no work items: it was never navigated.';
+  const archiveSentence = (slug) => `Typing this archives ${slug} (to move its intent, requirements document and source to the archive):`;
+  const boxed = (s, sentence, box) => { const i = s.findIndex((l) => /^\*\*O\d+\*\* /.test(l) && l.endsWith(sentence)); return i >= 0 && s[i + 1] === '```' && s[i + 2] === box && s[i + 3] === '```' ? i : -1; };
+  ok(sb[1] === 'built, every item archived · 0 open items · 0 ready' && sb.indexOf(builtLine) === 3 && boxed(sb, archiveSentence('made-up-built'), '/roadwork-destination made-up-built archive') > 3 && !sb.includes('/roadwork-nav-to-destination made-up-built'), 'A22: telling case: built — under its state line, its line, then the archive sentence with its id and its box, no navigation');
+  const ptr = sb[4] || '';
+  ok(ptr.startsWith('Still pointing at it: the idea `spark/made-up-built-bell`, the idea `spark/made-up-built-idea`,') && !ptr.includes('made-up-built-old'), 'A23: telling case: idea pointer — the open ideas whose last Destination line names it, by slug, the archived one left out');
+  ok(ptr.includes(', its map `maps/made-up-built.md`, '), 'A24: telling case: map pointer — its map, after the ideas');
+  ok(ptr.endsWith(', the guidebook `made-up-built-guide`.') && !/made-up-(atlas-guide|built-away)/.test(ptr), 'A25: telling case: guidebook pointer — a guidebook written for it, last; one written for an atlas, an archived and an outgoing one left out');
+  const nav = boxed(sn, 'Typing this turns `made-up-never` into a group of items with its sanity todo:', '/roadwork-nav-to-destination made-up-never');
+  ok(sn.indexOf(nnLine) === 3 && !sn.some((l) => l.startsWith('Still pointing at it:')) && nav > 3 && boxed(sn, archiveSentence('made-up-never'), '/roadwork-destination made-up-never archive') > nav, 'A26: telling case: not navigated — its line, no pointer line (a retired map and an earlier Destination line are none), the navigation before the archive call');
+  const told = (slug) => section(L2, slug).some((l) => l.includes(`${slug} is built:`) || l.includes(`${slug} has no work items:`) || l.includes(`/roadwork-destination ${slug} archive`));
+  ok(section(L2, 'made-up-pm').length > 0 && !told('made-up-pm'), 'A27: telling case: pre-mapped — never told as done');
+  ok(section(L2, 'made-up-open').length > 0 && !told('made-up-open'), 'A28: telling case: open work item — a destination holding one is never told, whatever points at it');
+  ok(r2.status === 0 && !r2.stdout.includes('made-up-gone'), 'A29: telling case: archived — a destination in destinations/archive/ is not on the page');
+  const ids = (L) => L.map((l) => (l.match(/^(?:- )?\*\*O(\d+)\*\*/) || [])[1]).filter(Boolean).map(Number);
+  ok(ids(L2).join() === '1,2,3', 'A30: the boxes of the telling take the next ids of the one sequence of the page');
+  ok(['made-up-built', 'made-up-never'].every((s) => section(F2, s).join('\n') === section(L2, s).join('\n')) && ids(F2).join() === '1,2,3', 'A31: a filtered page prints the telling as the bare page does');
+  // The route (the rule's Waypoints bullet), on a third made-up register: a route whose first waypoint is reached — one
+  // work item shipped, one withdrawn — whose second holds an open work item, and whose third no work item names; an
+  // archived work item with no Waypoint line beside them; and a plain breakdown, its sanity todo with no Waypoints part.
+  const reg3 = join(base, 'route', 'roadwork');
+  const put3 = (rel, text) => { mkdirSync(dirname(join(reg3, rel)), { recursive: true }); writeFileSync(join(reg3, rel), text); };
+  const item3 = (rel, disposition, waypoint) => {
+    put3(`${rel}/todo.md`, `${todo(disposition).replace('# made up\n', '')}# made up\n\n**Owner:** the Operator.\n**Destination:** \`${rel.split('/')[1]}\`\n${waypoint ? `**Waypoint:** ${waypoint}\n` : ''}`);
+    put3(`${rel}/intent.md`, '_Not yet interviewed — placeholder._\n'); put3(`${rel}/spec.md`, noSpec); put3(`${rel}/plan.md`, 'Not yet scoped.\n');
+  };
+  const sanity3 = (part) => `${todo('decided')}\n**Destination:** made up\n\n- **Group:** made up\n${part}- **Requirement → item:** 1 → made up\n`;
+  put3('ordering.md', '# Ordering\n\n- made-up-route-2026-01-01 — made up — destination: made-up-route\n  - todo/made-up-route-open — made up\n- made-up-plain-2026-01-01 — made up — destination: made-up-plain\n  - todo/made-up-plain-open — made up\n');
+  put3('destinations/made-up-route.prd.md', prd('the route one'));
+  put3('destinations/made-up-plain.prd.md', prd('the plain one'));
+  put3('todo/made-up-route/archive/made-up-route-sanity/todo.md', sanity3('- **Waypoints:**\n1. Made up reached — todo/made-up-route-shipped, todo/made-up-route-withdrawn\n2. Made up open — todo/made-up-route-open\n3. Made up empty — none\n4. Made up unmoved — todo/made-up-route-unmoved\n'));
+  item3('todo/made-up-route/archive/made-up-route-shipped', 'shipped', 'Made up reached');
+  item3('todo/made-up-route/archive/made-up-route-withdrawn', 'withdrawn', 'Made up reached');
+  item3('todo/made-up-route/archive/made-up-route-unnamed', 'shipped', null);
+  item3('todo/made-up-route/made-up-route-open', '', 'Made up open');
+  item3('todo/made-up-route/made-up-route-unmoved', 'shipped', 'Made up unmoved'); // a disposition set, its folder not under archive/
+  put3('todo/made-up-plain/archive/made-up-plain-sanity/todo.md', sanity3(''));
+  item3('todo/made-up-plain/made-up-plain-open', '', null);
+  const r3 = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--root', reg3, '--date', '2026-01-01'], { encoding: 'utf8' });
+  ok(r3.status === 0, `the route page: exit ${r3.status}: ${(r3.stderr || '').trim()}`);
+  const L3 = (r3.stdout || '').split('\n');
+  const under3 = (h) => { const i = L3.indexOf(h); return i >= 0 ? L3[i + 1] : null; };
+  ok(under3('### made-up-route — the route one') === 'navigated 2026-01-01 · 1 open item · 1 ready · 1 of 4 waypoints reached', 'A32: a route ends its line with ` · <r> of <m> waypoints reached`: a waypoint whose work items are all archived, a withdrawn one among them, is reached; one with an open work item is not; one no work item names is not; one whose work item carries a disposition but sits outside archive/ is not');
+  ok(under3('### made-up-plain — the plain one') === 'navigated 2026-01-01 · 1 open item · 1 ready', 'A33: a plain breakdown, no Waypoints part, prints its line as before, with no waypoint count');
+  for (const f of failures) process.stdout.write(`FAIL selftest: ${f}\n`);
+  if (failures.length) process.exit(1);
+  process.stdout.write('OK selftest\n');
+  process.exit(0);
+}
