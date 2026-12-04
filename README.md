@@ -23,6 +23,8 @@ A project's own files do not live in this repository. They live in a separate re
 
 ## Set up a new project
 
+Each machine needs `git` and Node.js. The GitHub CLI (`gh`) is needed too; the session offers to install it if it is missing.
+
 1. Create a GitHub repository for the project that holds a README and nothing else: tick "Add a README file", and leave the `.gitignore` template and the licence at None. Its name must begin with `nexus-`, for example `nexus-billing`.
 2. Pick a `<root>` folder and clone corhub into it:
    ```
