@@ -7,20 +7,11 @@ argument-hint: <notes> | spark/<item-name> [&& spark/<item-name> …]
 
 ## Prerequisites
 
-The constitution, `roadwork-constitution.md`, must be in the working context before this skill acts — the whole document, verbatim: its rule bullets, its guidance sections (the hierarchy, the offers, the back offers, the fact suffix, the externalities), its terms table and its glossary; a mention of the file, a summary of it, or a loaded fragment does not count. If it is not, find the file by walking up from the working directory: at each folder, look for `.claude/rules/roadwork-constitution.md`; stop at the first found, or at the filesystem root. Read that one file with the Read tool, once. If no folder on the way holds it, tell the Operator this vital information is missing and refuse to run this skill. Do not read it again in the same session unless a compaction has removed it or even altered it.
-
-The settings file, `config.json` at the register's root, must be read before this skill acts — the constitution's bullet "The settings file": one run of the config skill's script with no argument, `node <config skill>/scripts/config.mjs`, its lines held in the working context for the run — every key with its value, a secret as "set, <n> characters" or "empty", never its value. The file is read by the script and by nothing else, never opened or printed directly. A key this skill needs that reads "empty" takes the default the schema names for it; a key without a default is done without and is not asked for here — only a key that is not optional is asked for, by the config skill's empty-keys prompt. Where a compaction has removed the lines, read them again before acting, as with the constitution.
-
-Before any sub-agent is dispatched, every `subagent-<type>` value this run may use is checked against the dispatching host: the family must be one the host resolves — a vendor the host serves, a family still offered, spelled as the host knows it. A value the host does not resolve — another vendor's family on a host that serves one vendor, a family retired or renamed, a release number where a family name belongs, a misspelling — is reported to the Operator in one line naming the key, the value and what is wrong with it, with the config skill's line to set it right, and this skill stops before dispatching; it never substitutes a family of its own choosing, never falls back to the default over a set value, and never dispatches on the other keys while one is wrong. An empty key is not wrong: it takes its default. The check is the session agent's reading of the host's model list where the host exposes one, and otherwise the dispatch's own refusal, reported the same way and before any further dispatch.
+The constitution's core, `roadwork-constitution.md`, is found by walking up from the working directory: at each folder, `.claude/rules/roadwork-constitution.md`; the first found is read whole, once, unless it is already in the working context. If no folder holds it, tell the Operator this vital information is missing and refuse to run this skill. Then follow its bullet "Before a skill acts". Beyond the core, this skill reads: nothing.
 
 ## Sub-agents
 
-- Six sub-agent types are defined in the constitution's bullet "Sub-agents and their models" — reader, finder, explorer, researcher, builder, reviewer — and this skill may dispatch any of them; the three categories there describe the types, they do not limit which a skill uses. Where a step of this skill needs a type the constitution does not name, the step defines it in place — its purpose, what it is given, what it returns, what it may and may not do, and the `subagent-<type>` key it reads for its model family, a key the config skill's schema must carry before the type is dispatched — and the definition holds for this skill alone until the constitution adopts it.
-- The type of each dispatch is the session agent's determination at the time of invocation, from what the task asks for — a document read against a question, a fact looked up, files found, outside sources compared, a deliverable built, a change checked — unless a step of this skill names the type itself, in which case that step's type is used. Each dispatch is made as the host's agent of that type's name, so the type's instruction file under `.claude/agents/` (`reader.md`, `finder.md`, `explorer.md`, `researcher.md`, `builder.md`, `reviewer.md`) is its standing instructions and the brief carries the task only.
-- The model family of each type is the value of its `subagent-<type>` key in `config.json`, read under Prerequisites — a family name the dispatching host resolves, Anthropic's or another vendor's, the newest release of that family assumed at dispatch; a key read "empty" takes the default the config skill's schema names. This skill names no model family and no release itself.
-- The effort of each dispatch is the session agent's judgement at the time of invocation, set from the task's difficulty — the depth of reading or building the brief asks for, how much a miss would cost — and set explicitly on every dispatch; no fixed level is prescribed here.
-- A sub-agent's return is evidence, not a decision: the session agent reads every finding and claim, accepts or rejects each one by its own judgement, records the disposition and the reason, and reverifies a builder's claim of done by the gates before relying on it. A finding is never incorporated because a sub-agent produced it, nor dropped without the reason said.
-- The session agent is the only dispatcher; a sub-agent never dispatches another, never speaks to the Operator, and never approves an oracle.
+As the constitution's bullet "Sub-agents and their models" states, its part "In every skill".
 
 # roadwork-ingest — ingest an item
 
@@ -165,16 +156,24 @@ next-step offer, offer the way back in a more specific way by: the open lifecycl
 road plans, **read at that moment, never from memory**. Read, in
 the register, the
 `working.md` and, for each open item (empty `disposition`), its four
-files and its `GATES.md` if one exists; classify each item into one of
-five states — the names are verbatim in the printed line:
+files and its `GATES.md` if one exists; classify each item into one of nine states — the names are verbatim in the printed line:
 
 - **"interview open"** — `intent.md` is a placeholder and the item file
   carries a Read-back or Round section but no "Interview closed" line →
   `/roadwork-intentify <ref>`.
 - **"intent accepted"** — `intent.md` accepted, `spec.md` a placeholder
   → `/roadwork-specplan <ref>`.
-- **"awaiting the go"** — `spec.md` accepted, no "go given" line,
-  `in-process` empty → `/roadwork-make <ref>`.
+- **"spec awaiting acceptance"** — `spec.md` neither a placeholder nor accepted,
+  its `## Verification round` section written, `plan.md` no placeholder →
+  `/roadwork-make <ref> given spec accepted`.
+- **"rethink due"** — `spec.md` accepted, `in-process` empty, and the item file's
+  last `**Rethink due` line has no `**Rethink done` line after it →
+  `/roadwork-specplan <ref>`, in place of the make.
+- **"awaiting the go"** — `spec.md` accepted, no "go given" line, `in-process` empty, no rethink due → `/roadwork-make <ref>`.
+- **"review gate awaiting your word"** — `in-process` set, `gated` empty, at least one gate unmet, and every
+  unmet gate in `GATES.md` is one the Operator approves (its `APPROVER:` line
+  naming the Operator) → `/roadwork-verify-and-archive <ref> given G<n> accepted`,
+  several gates as `given G<n> and G<m> accepted`.
 - **"built, to be verified and archived"** — `in-process` set and every gate in
   `GATES.md` checked → `/roadwork-verify-and-archive <ref>`.
 - **"archive interview open"** — the item file carries an "Archive interview"
@@ -183,8 +182,7 @@ five states — the names are verbatim in the printed line:
   → `/roadwork-spark spark/<item-name>` (the answer is folded in; no new
   round). Sparks are read for this state only.
 
-An item in none of these states (no interview begun; on the road with
-gates unmet) is not in flight and you defer to the back offers guidance in roadwork-constitution.md. 
+An item in none of these states (no interview begun; on the road with a gate unmet that is not the Operator's review) is not in flight and you defer to the back offers guidance in roadwork-constitution.md. 
 Exclude the instant item
 (the one just filed) and the item the primary offer names. Sort by the
 most recent dated entry in the item's files (latest first); tie by

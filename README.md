@@ -86,7 +86,7 @@ From inside `nexus/`, a bare `git` command addresses corhub, not the project. Us
 | Path | What it is |
 |---|---|
 | `CLAUDE.md` | The brief. Defines the startup checks, what the session may edit, and how project commits and pushes happen. |
-| `.claude/rules/` | The Roadwork constitution. |
+| `.claude/rules/` | The Roadwork constitution (core and level files). |
 | `.claude/skills/` | Twenty Roadwork skills, the unlazy skill, and corhub's own `corhub-target-repo-setup` and `corhub-reference-repo-setup`. `MANIFEST` lists them. |
 | `.claude/agents/` | Six subagents: reader, finder, explorer, researcher, builder, reviewer. |
 | `.claude/output-styles/` | The "Terse bullets" response style. The machine settings file selects it; change it in a session with `/output-style`. |

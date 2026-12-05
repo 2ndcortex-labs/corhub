@@ -12,7 +12,7 @@
 # upstream clones are left in the temp directory for the OS to clear.
 #
 # Vendored paths:
-#   roadwork  rules/roadwork-constitution.md -> .claude/rules/
+#   roadwork  rules/roadwork-*.md            -> .claude/rules/
 #             agents/<six workers>.md        -> .claude/agents/
 #             skills/roadwork-*/             -> .claude/skills/
 #             skeleton/                      -> skeleton/nexus/roadwork/
@@ -90,9 +90,9 @@ sync_roadwork() {
   for w in $workers; do [ -f "$src/agents/$w.md" ] || die "roadwork: agents/$w.md missing upstream"; done
   ls -d "$src"/skills/roadwork-*/ > /dev/null 2>&1 || die "roadwork: no skills/roadwork-*/ upstream"
 
-  park .claude/rules/roadwork-constitution.md
+  for f in .claude/rules/roadwork-*.md; do [ -f "$f" ] && park "$f"; done
   mkdir -p .claude/rules .claude/agents .claude/skills skeleton/nexus
-  cp -p "$src/rules/roadwork-constitution.md" .claude/rules/
+  for f in "$src"/rules/roadwork-*.md; do [ -f "$f" ] && cp -p "$f" .claude/rules/; done
   for w in $workers; do park ".claude/agents/$w.md"; cp -p "$src/agents/$w.md" .claude/agents/; done
   for d in .claude/skills/roadwork-*/; do [ -d "$d" ] && park "${d%/}"; done
   for d in "$src"/skills/roadwork-*/; do copytree "$d" ".claude/skills/$(basename "$d")"; done
@@ -131,7 +131,13 @@ cmd_verify() {
   ul="$(unlazy_dir "$(fetch unlazy "$(pin unlazy)")")"
 
   # Byte-identical to the pins.
-  diff -q "$rw/rules/roadwork-constitution.md" .claude/rules/roadwork-constitution.md > /dev/null 2>&1 || bad "constitution differs from the pin"
+  up_rules="$(for f in "$rw"/rules/roadwork-*.md; do basename "$f"; done | LC_ALL=C sort)"
+  on_rules="$(for f in .claude/rules/roadwork-*.md; do [ -f "$f" ] && basename "$f"; done | LC_ALL=C sort)"
+  [ "$on_rules" = "$up_rules" ] || bad ".claude/rules/roadwork-*.md does not match the pin"
+  for f in "$rw"/rules/roadwork-*.md; do
+    r="$(basename "$f")"
+    diff -q "$f" ".claude/rules/$r" > /dev/null 2>&1 || bad "rule $r differs from the pin"
+  done
   for w in $workers; do
     diff -q "$rw/agents/$w.md" ".claude/agents/$w.md" > /dev/null 2>&1 || bad "agent $w.md differs from the pin"
   done

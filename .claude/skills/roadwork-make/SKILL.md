@@ -7,20 +7,11 @@ argument-hint: "[<ref> [&& <ref> …]]"
 
 ## Prerequisites
 
-The constitution, `roadwork-constitution.md`, must be in the working context before this skill acts — the whole document, verbatim: its rule bullets, its guidance sections (the hierarchy, the offers, the back offers, the fact suffix, the externalities), its terms table and its glossary; a mention of the file, a summary of it, or a loaded fragment does not count. If it is not, find the file by walking up from the working directory: at each folder, look for `.claude/rules/roadwork-constitution.md`; stop at the first found, or at the filesystem root. Read that one file with the Read tool, once. If no folder on the way holds it, tell the Operator this vital information is missing and refuse to run this skill. Do not read it again in the same session unless a compaction has removed it or even altered it.
-
-The settings file, `config.json` at the register's root, must be read before this skill acts — the constitution's bullet "The settings file": one run of the config skill's script with no argument, `node <config skill>/scripts/config.mjs`, its lines held in the working context for the run — every key with its value, a secret as "set, <n> characters" or "empty", never its value. The file is read by the script and by nothing else, never opened or printed directly. A key this skill needs that reads "empty" takes the default the schema names for it; a key without a default is done without and is not asked for here — only a key that is not optional is asked for, by the config skill's empty-keys prompt. Where a compaction has removed the lines, read them again before acting, as with the constitution.
-
-Before any sub-agent is dispatched, every `subagent-<type>` value this run may use is checked against the dispatching host: the family must be one the host resolves — a vendor the host serves, a family still offered, spelled as the host knows it. A value the host does not resolve — another vendor's family on a host that serves one vendor, a family retired or renamed, a release number where a family name belongs, a misspelling — is reported to the Operator in one line naming the key, the value and what is wrong with it, with the config skill's line to set it right, and this skill stops before dispatching; it never substitutes a family of its own choosing, never falls back to the default over a set value, and never dispatches on the other keys while one is wrong. An empty key is not wrong: it takes its default. The check is the session agent's reading of the host's model list where the host exposes one, and otherwise the dispatch's own refusal, reported the same way and before any further dispatch.
+The constitution's core, `roadwork-constitution.md`, is found by walking up from the working directory: at each folder, `.claude/rules/roadwork-constitution.md`; the first found is read whole, once, unless it is already in the working context. If no folder holds it, tell the Operator this vital information is missing and refuse to run this skill. Then follow its bullet "Before a skill acts". Beyond the core, this skill reads: `roadwork-atlases.md`, `roadwork-externalities.md`.
 
 ## Sub-agents
 
-- Six sub-agent types are defined in the constitution's bullet "Sub-agents and their models" — reader, finder, explorer, researcher, builder, reviewer — and this skill may dispatch any of them; the three categories there describe the types, they do not limit which a skill uses. Where a step of this skill needs a type the constitution does not name, the step defines it in place — its purpose, what it is given, what it returns, what it may and may not do, and the `subagent-<type>` key it reads for its model family, a key the config skill's schema must carry before the type is dispatched — and the definition holds for this skill alone until the constitution adopts it.
-- The type of each dispatch is the session agent's determination at the time of invocation, from what the task asks for — a document read against a question, a fact looked up, files found, outside sources compared, a deliverable built, a change checked — unless a step of this skill names the type itself, in which case that step's type is used. Each dispatch is made as the host's agent of that type's name, so the type's instruction file under `.claude/agents/` (`reader.md`, `finder.md`, `explorer.md`, `researcher.md`, `builder.md`, `reviewer.md`) is its standing instructions and the brief carries the task only.
-- The model family of each type is the value of its `subagent-<type>` key in `config.json`, read under Prerequisites — a family name the dispatching host resolves, Anthropic's or another vendor's, the newest release of that family assumed at dispatch; a key read "empty" takes the default the config skill's schema names. This skill names no model family and no release itself.
-- The effort of each dispatch is the session agent's judgement at the time of invocation, set from the task's difficulty — the depth of reading or building the brief asks for, how much a miss would cost — and set explicitly on every dispatch; no fixed level is prescribed here.
-- A sub-agent's return is evidence, not a decision: the session agent reads every finding and claim, accepts or rejects each one by its own judgement, records the disposition and the reason, and reverifies a builder's claim of done by the gates before relying on it. A finding is never incorporated because a sub-agent produced it, nor dropped without the reason said.
-- The session agent is the only dispatcher; a sub-agent never dispatches another, never speaks to the Operator, and never approves an oracle.
+As the constitution's bullet "Sub-agents and their models" states, its part "In every skill".
 
 # roadwork-make — put one item in process and build it
 
@@ -163,6 +154,8 @@ At the end of every run, take the first unmet gate in the ledger's order — nev
 
 Every change goes where the plan's lands-as line says. Update `working.md`'s "at" as gates are met.
 The builder's line, for a documentary item, in every builder's brief: a thing the referent carries that the document lacks is listed under "Proposed additions", never dropped — "adding would add a rule" is never a reason to leave it out. Every builder's brief asks for the report's Risks part as its tail — what was skipped, what was not checked, the risk — as the output wanted back, and the lead reads that tail before accepting the work; every reviewer's brief names the finding form of `reviewer.md`: what the code does, what goes wrong, the fix, the consequence of leaving it.
+A helper's brief names only what the helper must read for its task: for a reviewer, the change and the texts it is checked against, by path and part, never a whole document beside them.
+Before a demonstration's helper is first dispatched, its sources are read against every case: each case can be written from them alone, so no run is repeated for a missing source.
 
 ## 3b. A cohortmeister's run
 
@@ -203,9 +196,11 @@ set), the build is orchestrated, not solo:
 6. **Partial or failed:** each member whose ledger is not ALL MET
    **reverts to standalone** — clear its `onroad-cohort`, remove it from
    the CM's `blocking` and the CM from its `blocked-by`, release its
-   lease, and append a dated note to its `feature.md`, `spec.md` and
+   lease, and append a dated note to its `spec.md` and
    `plan.md`: "onroaded <date> as part of cohort <cohort> (CM <ref>) and
-   failed at <gate ids>; run `/roadwork-specplan` again (reconsideration)".
+   failed at <gate ids>; run `/roadwork-specplan` again (reconsideration)";
+   to its `feature.md`, in place of the note, append the line
+   `**Rethink due (<date>, by /roadwork-make):** onroaded as part of cohort <cohort> (CM <ref>) and failed at <gate ids>`.
    Met members stay with the CM; the CM stays in process with a handoff.
    A run that failed in part resumes through its existing ledger — the
    scope, its `PLAN.md`, the met members' leaves and their evidence
@@ -223,6 +218,8 @@ set), the build is orchestrated, not solo:
 - **Anything else** (unmet, abandoned, awaiting an owner decision): a
   handoff — the unmet and abandoned ids, what each needs, and who decides. Where the run stopped outside the build (§3), the handoff names the stop in one line in the plain word — "a build stopped from outside: G<n>, <what it waits on>" — and says the `gated` key was written. Where a review gate names a demo, the demo is shown as the constitution's part "The document before the offers" states, before the offer: one saved to a file by the review mode, one saved to no file printed whole and verbatim. Where a review gate asks the Operator to read the build's changed lines, they are shown as that part states. For a documentary item whose product existed before the build (a rewrite), the review gate's hand-back shows the whole document first, the diff after, both as that part states, then "Claims kept unchanged" — the document's lines the diff did not touch, as a list — then "Proposed additions": where the builder found the referent carries something the document does not name, one line each, for the Operator's word, each taken or struck. Every review-gate hand-back repeats the spec's `## Frozen parts` list verbatim under the words "Left unexamined".
   Offer nothing else; the item stays in process. Where the only unmet gates are the Operator's review gates, the one offer is `/roadwork-verify-and-archive <ref> given G<n> accepted` — several gates as `given G<n> and G<m> accepted` — the acceptance recorded in the ledger as the Operator's, dated, before the archive skill runs. Directly above that offer, each gate its word accepts is restated simply.
+
+In a chain of several invocations this hand-back is not printed at the unit's end: a run that ends only at the Operator's review gates is parked, and the chain hands back once (the constitution's part "The deferring chain").
 
 Then the fact suffix, by the clock (the glossary's **Fact suffix** entry). As a checkbox list where the host has a question tool, blocks otherwise (the terms table's **Offer form** row).
 
