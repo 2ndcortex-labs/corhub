@@ -48,10 +48,12 @@ paths:
   - A spec archived shipped graduates to the register's `docs/context/` as a decision record.
 - **The settings file.**
   - `config.json` at the register's root holds the instance's values the skills read by key; its schema is the config skill's (`/roadwork-config`).
-  - Two keys of the schema place the register in its project: `project-root`, the project's root as a path relative to the register (default `..`); `standards-folders`, the project's standards folders, relative to the project's root (default empty, none); both set at setup by the setup skill, or by hand.
+  - Two keys of the schema place the register in its project: `project-root`, the project's root as a path relative to the register (default `..`); `standards-folders`, the project's standards folders, relative to the project's root (default empty, none); both set with `/roadwork-config`, or by hand.
   - One key names a store of guidebook templates: `guidebook-templates`, a folder's full path or a repository's address (default empty, none); the guidebook skill's two scripts read it and nothing else does, and nothing writes to the store: a template made in the project waits in `guidebooks/outgoing/` until the Operator places it there.
+  - Four keys serve the model cue (the section "Offers", its part "The model cue"): `model-heavy`, `model-some` and `model-routine`, the model family the Operator ties to each rating level (default empty, none tied); `task-ratings`, the project's re-ratings of tasks (default empty, none).
+  - One key says how a hand-back shows a written document (the section "Offers", its part "The document before the offers"): `review-mode`, `file` or `chat` (default `file`).
   - **Every roadwork skill must read `config.json` before it acts** — a mandate, not a convenience: the register's `roadwork/config.json`, read once per run through the config skill's script with no argument, `node <config skill>/scripts/config.mjs`, and its lines held in the working context for the run — every key of the schema with its value, a secret as "set, <n> characters" or "empty", never its value. A skill that has not read it does not act, as a skill without the constitution in context does not act: the constitution read and `config.json` read are the two preconditions of every run. The file is read by the script and by nothing else — never opened, parsed or printed directly.
-  - A key the run needs that reads empty takes the default the schema names for it; a key without a default is asked of the Operator by the config skill's empty-keys prompt, never by the running skill.
+  - A key the run needs that reads empty takes the default the schema names for it, or the run does without it; no setting is asked for while every key is optional, and a key that is not optional is asked of the Operator by the config skill's empty-keys prompt, never by the running skill.
   - `docs/settings.md`, shipped with the skeleton, explains every key of the schema for people: what it is for, when set, when empty, how to set it, an example; it is copied from Roadwork and never changed by the project.
 - **Frontmatter**
   - It opens every `todo.md` and `feature.md`: nine keys, always present, empty allowed; an item filed before the key existed reads an absent key as empty.
@@ -704,7 +706,7 @@ paths:
   - The contract is these two generic calls — the notice of an entry opened or cleared, the read of entries' state — which any receiver may implement. How a call is made is the agent's choice — curl, a script, anything that speaks the wire above. The config skill ships `scripts/externality.mjs` (`notify`, `status`) as one implementation; no skill or gate requires it. The two URLs are read from the settings file by whatever makes the call and are not printed in replies or records, except by the guidebook skill's scan, which shows the Operator the lines of a draft that still hold a settings address.
 
 - **Sub-agents and their models**
-  - The session agent is the lead and the only dispatcher: it plans, assigns work and accepts the result; it is never a worker, and a sub-agent never dispatches another.
+  - The session agent, named Fore (short for Foreman), is the lead and the only dispatcher: it plans, assigns work and accepts the result; it is never a worker, and a sub-agent never dispatches another.
   - Six sub-agent types, defined below and grouped in three categories — Readers, Finders, Builders — each tied to one settings key of the `subagent-` group (the config skill's schema), whose value is the model family the type runs on — a family name the dispatching host resolves, Anthropic's (`haiku`, `sonnet`, `opus`, `fable`) or another vendor's, never a release: the newest release of the named family the host offers is assumed at every dispatch, so a key never goes stale; a key read empty takes its default. Any skill may dispatch any of the six; the type of a dispatch is the session agent's determination at invocation, from the task, unless the skill's step names it. A skill may define a further type in its own text, in the same terms as the six and with its own `subagent-<type>` key added to the schema first; such a type is the skill's until this bullet adopts it:
     - **reader** (a Reader) — fresh eyes on a document against one question: the verification rounds of `/roadwork-specplan`, the readers of `/roadwork-audit`, the checks of `/roadwork-navsanity`. Given: the documents' paths, one question, the return shape, nothing else. Returns: findings as file, line, one sentence and an empty disposition slot, at most the cap the skill sets, "clean" as none. May read the named files. May not read beyond them, rewrite anything, decide anything, or fill the disposition slot. Key `subagent-reader`, default `sonnet`. Instruction file `.claude/agents/reader.md`.
     - **finder** (a Finder) — one fact for the session agent from inside the project or its records: a file's content, a record of the project's history, a config value, what another item says — `/roadwork-intentify`'s environmental facts, `/roadwork-specplan`'s gathering. Given: the question, where to look, the output wanted back. Returns: the fact with its source by path, or "not found" with where it looked. May read and search. May not write, recommend, decide, or widen the question. Key `subagent-finder`, default `haiku`. Instruction file `.claude/agents/finder.md`.
@@ -731,6 +733,7 @@ paths:
 - Every offer is printed in a code box.
 - Every offer carries an id.
 - An id typed alone is the Operator's word for its whole offer.
+- Directly above the list, one line: the model cue (the part "The model cue").
 
 #### Form of an invocation
 - Order: skill first, then its input, then the words, if any.
@@ -831,14 +834,81 @@ paths:
 - One sentence: the id in bold; "typing this …"; the parenthetical "(to …)" saying what will happen and or exist afterwards.
 - Then the invocation line, then the box.
 - A word-bearing offer: its restatement bullet directly above its sentence.
-- The restatement: one bullet per concern, gate, finding or section the word answers, the question in plain words, the options with the recommended one first and its reason, two sentences at most; a gate's bullet says what is approved and where it was shown; a courtesy copy that replaces nothing printed above it; offered as choices to tick, the restatement is each choice's description.
+- The restatement: one bullet per concern, gate, finding or section the word answers, the question in plain words, the options with the recommended one first and its reason, two sentences at most; a gate's bullet says what is approved and where it is read, in the reply or at its path; a courtesy copy that replaces nothing printed above it; offered as choices to tick, the restatement is each choice's description.
 
 #### The fact suffix
 - By the clock, after the last offer.
 - Never after `/roadwork-help`.
 
+#### The model cue
+- **What it is:**
+  - One plain line in every final hand-back that ends with a next-step offer.
+  - It says which model the next step suits; only the Operator can switch the session agent's model.
+  - It covers the next-step offer alone, never a back offer or the batch offer.
+  - A message inside a run, a help answer and the inventory page carry none.
+  - It names no model but the setting's value and the host's name for the running one.
+  - It never says how to switch; the command is the host's.
+  - Nothing waits on it: no step is refused, delayed or asked about because of a cue.
+- **Where it stands:**
+  - Directly above the first offer: above its sentence, or above its restatement bullets where it has them.
+  - After any document, or any document's path line, standing before the offers.
+  - Where the offers are put as choices to tick: as text directly before the list.
+  - In no box, with no id; never part of an offer's sentence.
+- **The ratings:**
+  - Every task — a lifecycle step, a group's step, a tool — is rated by the judgement it asks.
+  - A task's length or size does not rate it.
+  - Three levels: `heavy`, `some`, `routine`.
+  - In doubt a rating leans up: a task holding a judgement call that cannot be undone cheaply is heavy.
+  - A task with no rating reads as heavy; a skill added to Roadwork is rated here when it is added.
+  - The starting ratings are the table below.
+- **The project's part:**
+  - Three settings tie a level to a model family: `model-heavy`, `model-some`, `model-routine`.
+  - Each is the Operator's; an empty one ties none.
+  - One setting re-rates tasks for the project: `task-ratings`, its entries `<skill>=<level>`.
+  - A task's rating is the project's re-rating where one is set, else its starting rating.
+  - An entry naming no skill re-rates nothing.
+- **The next step's task:**
+  - The skill the next-step offer invokes.
+  - A next-step offer joining several invocations: the highest rating among them.
+  - An offer that invokes no skill: the skill that acts on it; where none can be named, heavy.
+- **A raise:**
+  - The session agent may raise the rating for one work item whose step asks more judgement than its rating says.
+  - The raise holds for that work item alone; its reason stands in the cue, in one clause.
+  - It never lowers a rating, and no cue names a level below the task's rating.
+- **The forms:**
+  - `<level>` is the level's word, `<model>` the setting's value, `<own>` the running model's name as the host gives it.
+  - The suited model runs: `Model for the next step: <level> judgement, <model>; you are on <own>: stay.`
+  - Another model runs: `Model for the next step: <level> judgement, <model>; you are on <own>: a switch pays at a new session's start.`
+  - The host gives no name: `Model for the next step: <level> judgement, <model>.`
+  - No model is tied to the level: `Model for the next step: <level> judgement; no model is set for it.`
+  - After a raise, `<level> judgement` reads `<level> judgement (raised from <level>: <reason>)`.
+  - The suited model runs where the running model is of the tied family; the session agent reads which.
+
+| Skill | Rating |
+|---|---|
+| `roadwork-atlas` | heavy |
+| `roadwork-destination` | heavy |
+| `roadwork-nav-to-destination` | heavy |
+| `roadwork-navsanity` | heavy |
+| `roadwork-subagentifygroup` | heavy |
+| `roadwork-intentify` | heavy |
+| `roadwork-specplan` | heavy |
+| `roadwork-make` | heavy |
+| `roadwork-map` | heavy |
+| `roadwork-guidebook` | heavy |
+| `roadwork-charter` | heavy |
+| `roadwork-audit` | heavy |
+| `roadwork-ingest` | some |
+| `roadwork-tasksplit` | some |
+| `roadwork-verify-and-archive` | some |
+| `roadwork-spark` | some |
+| `roadwork-intent-insights` | some |
+| `roadwork-inventory` | routine |
+| `roadwork-help` | routine |
+| `roadwork-config` | routine |
+
 #### Step by step
-1. Write the next-step offer the skill's text mandates, on its invocation line; its box holds its id, O1.
+1. Write the next-step offer the skill's text mandates, on its invocation line; its box holds its id, O1. Above it, write the model cue (the part "The model cue").
 2. Read `working.md` and every open item's four files and `GATES.md`; classify each into one of the six states or none.
 3. Drop the instant item and O1's item.
 4. Split: the instant item's destination first, the rest after; within each, `ordering.md` position; sparks last.
@@ -848,8 +918,39 @@ paths:
 8. On the Operator's reply: an id → the full offer; run; record "typed as O<n>".     
 
 #### The document before the offers
-- A document a skill writes and then asks the Operator's word on — an intent, a spec and plan, a destination, a map, a guidebook, a demo a review gate names — is printed whole and verbatim in the reply, after the hand-back's summary and before the offers, regardless of length, never folded or cut.
-- A document not yet shown is printed before its word is offered, never folded into an offer, the restatement bullet (the part "The sentence before each box") between them.
+- **Written or not:**
+  - A document is written when its file is on disk at the hand-back.
+  - A written document is shown as the project's review mode says.
+  - A document not yet written is printed whole and verbatim, in either mode.
+  - Not yet written: a read-back, a draft saved only on `confirm`, a demo saved to no file.
+- **The review mode:**
+  - The setting `review-mode` holds it: `file` or `chat`; empty reads as `file`.
+  - `file`: the hand-back names each written document by its path and prints nothing of its body.
+  - `chat`: the hand-back prints each written document whole and verbatim, regardless of length, never folded or cut.
+  - The mode is read from the settings at each run; a change holds from the next hand-back.
+- **In `file` mode:**
+  - Each written file has one line: its path from the project's root, then what it holds.
+  - The lines stand where the documents would: after the hand-back's summary, before the offers.
+  - The summary and the offers stand as in `chat` mode; nothing else is left out.
+- **A build's changed lines:**
+  - A build's changed lines, its diff, shown for a review gate, are written.
+  - In `file` mode: the branch, the commit and the files, with a summary of the change; no diff.
+  - In `chat` mode: the diff, whole.
+  - A change with no branch or commit is named by where it is kept, in the project's terms.
+- **A request to print:**
+  - The Operator may ask for a written document in chat, in words such as "print it in chat".
+  - The request may name a document of an earlier hand-back or of the coming one.
+  - The documents asked for are then printed whole and verbatim, once, in `file` mode too.
+  - The request holds for those documents alone; the next hand-back names paths again.
+- **Which documents:**
+  - Every document a skill's reply step shows before the offers, whether or not a word is asked on it.
+  - Among them: an intent, a spec and plan, a destination, a map, a guidebook, a charter, an atlas's record.
+  - Among them too: the insights, a demo saved to a file, and a document a build rewrote.
+  - A hand-back's own text is no document: its summary, findings, lists and refusal lines.
+  - A skill added later follows this part; it restates nothing.
+- **Before a word:**
+  - A document whose word is offered is shown before the offer, never folded into one.
+  - The restatement bullet stands between them (the part "The sentence before each box").
 
 ### Output style — every reply and every document a skill composes
 
@@ -923,7 +1024,7 @@ To archive the item:
 | a build stopped from outside | gated | A build the make stopped at a gate it cannot meet from inside the project, with the date and what it waits on; printed and counted by the inventory page; cleared when the gate passes or on your word. |
 | the order file | `ordering.md` | The loose list of what comes next, top first; beside it `working.md` lists what is in process now. |
 | you, the owner | Operator (user) | The human owner of the project; every decision is yours. |
-| the agent in your session | Session agent | The agent running the session that typed the command. |
+| Fore, the agent in your session | Session agent | The agent running the session that typed the command; named Fore, short for Foreman. |
 | everything in the project | Project scope | Everything at and under the root the project's law names; an item's Paths line says which of it the item touches. |
 | one shipment | Batch | The coherent bundle a project's changes ship in as one, in the project's own terms; Roadwork's own records stay in the register. |
 | the chain of steps | Lifecycle | Destination, then group, then filing, then interview, then spec and plan, then the go, then verify and archive; the group's steps act between a group's navigation and its builds; the tool skills stand beside it. |
@@ -963,9 +1064,10 @@ To archive the item:
 | the way-back offers | Back offers | After an interruption, up to four open steps offered, most recent first. |
 | the item's folder name | Item name | The kebab-case name chosen when the item is filed, in your words, never reused. |
 | several at once | Batch invocation | Several references on one line joined with ` && `, run as one command where the skill allows it. Nothing to do with a shipment (Batch): this batch is of references. |
-| a list-only call | Bare call | A skill typed with nothing after it lists instead of acting and writes nothing; the help skill prints its overview, the config skill asks its empty keys. |
-| how offers look | Offer form | Anything you are invited to type is printed on a line of its own, with one sentence saying what typing it does and its number alone in a code box under it, or offered as a choice to tick; an offer you must complete keeps its text in the box; a document you are asked to accept is printed whole before its offer; a word of the step before rides the invocation after `given`. |
+| a list-only call | Bare call | A skill typed with nothing after it lists instead of acting and writes nothing; the help skill prints its overview, the config skill lists every setting and asks only for an empty one that is not optional, today none. |
+| how offers look | Offer form | Anything you are invited to type is printed on a line of its own, with one sentence saying what typing it does and its number alone in a code box under it, or offered as a choice to tick; an offer you must complete keeps its text in the box; a document already saved is named by its path before the offers, for you to read in its file, or printed whole where the setting `review-mode` reads `chat`; one not yet saved is printed whole; a word of the step before rides the invocation after `given`. |
 | the fact at the end | Fact suffix | Now and then a hand-back ends with one fact about the system and a box holding the command that explains it. |
+| the model cue | Model cue | One line above the first offer of a hand-back saying which model the next step suits: the task's rating — heavy, some or routine, by the judgement it asks — and the model you tied to that level, or that none is set; it says "stay" where that model already runs. Only you switch models, and nothing waits on the cue. |
 | a list into todos | Tasksplit | Any document or list turned into a dated group of todos, one per unit, the source's words kept. |
 | your notes, word for word | Notes verbatim | Your words quoted exactly under a dated heading, never paraphrased; the agent's reading is marked as its own. |
 | an item already filed | Duplicate | An open item that already carries the ask; judged, never matched by string. |
@@ -997,7 +1099,7 @@ To archive the item:
 - **External** — the `external` key: an externality, a dependency that will not be met without something specific and out-of-band happening an operational pause in the due course — a deployment, a reboot, a wait on another party's answer — is never one. Stated by the spec skill as a fact in the spec's Dependencies section (what, who acts, how observed) — one entry per out-of-band act, never per party or per service — and written on spec acceptance: a `blocked-by` where another item acts, the key's text where another party does, with the item file's dated `**External set**` line; emptied only by the Operator, with the dated `**External cleared**` line; `/roadwork-make` refuses while it is set; its observed-by part run as a test at acceptance and before a make, a command deciding it where one is written, the Operator's word where not; notified where the project names an address.
 - **Gated** — the `gated` key: a build `/roadwork-make` stopped at a gate it cannot meet from inside the project, one string `"<YYYY-MM-DD>: G<n> — <what it waits on, one clause>"`, empty when nothing waits. Written only by `/roadwork-make` where it stops with a gate unmet for a reason outside the build — the gate's check names a thing outside the build (a settings key empty, a service not answering, another party's act, a file only the Operator supplies) and a rerun without a change outside the build would fail the same, the one-line reason recorded in the key's text — never on an abandoned gate, never on a review gate waiting on the Operator's word; recorded with the item file's dated `**Gated**` line. Cleared by the make when the gate passes on a later run, by the Operator by hand, by `/roadwork-verify-and-archive`'s archive act and by `/roadwork-specplan`'s reconsideration, with the dated `**Gated cleared**` line; never set together with `external`; an absent key read as empty; printed and counted by the inventory page.
 - **`ordering.md`** — the register's loose priority list; top is next. **`working.md`** — the register's dated list of items in process.
-- **Operator** — the human owner; every decision is theirs. **Session agent** — the agent running the session that invokes the skill.
+- **Operator** — the human owner; every decision is theirs. **Session agent** — the agent running the session that invokes the skill; its name is Fore, short for Foreman.
 - **Project scope** — everything at and under the root the project's law names; the paths an item touches are its **Paths:** line.
 - **Batch** — the coherent bundle a project's changes ship in as one, in the project's own terms; Roadwork's own records stay in the register.
 - **Lifecycle** — `/roadwork-atlas` (three documents and a charter where given into an atlas, above a destination) → `/roadwork-destination` → `/roadwork-nav-to-destination` (a destination into a group; the group's steps, `/roadwork-navsanity` before any of its items is built and `/roadwork-subagentifygroup` once its features' specs are accepted) → `/roadwork-ingest` (or `/roadwork-tasksplit`, many at once) → `/roadwork-intentify` → `/roadwork-specplan` → `/roadwork-make` (the go — the skill or the Operator's word; builds under `/unlazy`) → `/roadwork-verify-and-archive`. Every skill ends by offering the next. Beside the chain, the tools: `/roadwork-map`, `/roadwork-guidebook`, `/roadwork-charter`, `/roadwork-audit`, `/roadwork-config`, `/roadwork-inventory`, `/roadwork-help`, which answers, `/roadwork-intent-insights`, which learns from the day's interviews, and `/roadwork-spark`.
@@ -1028,5 +1130,6 @@ To archive the item:
 - **Sub-agent types** — the six helpers a skill may dispatch, defined in the bullet "Sub-agents and their models": **reader** (a document against one question), **finder** (one fact from the project), **explorer** (where a thing lives), **researcher** (outside sources), **builder** (a deliverable under a ledger), **reviewer** (a change against its brief); each runs on the model family its `subagent-<type>` setting names, the type chosen by the session agent at invocation unless a skill's step names it, the effort the session agent's judgement, the return evidence the session agent accepts or rejects.
 - **Model family** — a vendor's line of models named without a release — `haiku`, `sonnet`, `opus`, `fable`, or another vendor's; the value of a `subagent-<type>` setting; the newest release the host offers is assumed at dispatch.
 - **Fact suffix** — after the last offer of a lifecycle hand-back, when the machine's minute is a multiple of six: two blank lines, then the title line "A 2ndcortex/roadwork system detail you should know about:" plain, then one fact from `docs/facts.md`, picked by the seconds modulo the count of its numbered facts — never a heading, then "Typing this explains it:" and `/roadwork-help <term>` in its own code block; never after `/roadwork-help`; no state, no script.
+- **Model cue** — one plain line directly above the first offer of a final hand-back that ends with a next-step offer: the next step's task, its rating by the judgement it asks (`heavy`, `some`, `routine`; the starting ratings in the part "The model cue", a project's re-ratings in `task-ratings`), and the model family the settings `model-heavy`, `model-some` and `model-routine` tie to that level; "stay" where it already runs, the rating alone where none is tied; never in a box, never after `/roadwork-help` or the inventory page; nothing waits on it.
 - **Tasksplit** — `/roadwork-tasksplit <source>`: any document or list into a dated group of todos, one per unit the source delineates, the source's words verbatim and no reading added; no sanity todo, no cohort.
 - **Easteregg** — Always believe!

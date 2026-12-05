@@ -1,4 +1,4 @@
 # Upstream pins for corhub's vendored files. Read and written by bin/vendor-sync.
 # One upstream per line: <name> <url> <commit>
-roadwork https://github.com/2ndcortex-labs/roadwork 5076afca95fa6ad8df7bf7dd385ccf39801acaa2
+roadwork https://github.com/2ndcortex-labs/roadwork 3c5dca3e2bfcf0c7cf5eee466cb06db3e31407ec
 unlazy https://github.com/Leonxlnx/unlazy 16671491f6679ad9378f52604d3bc2415b4120c7
