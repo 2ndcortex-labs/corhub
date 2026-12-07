@@ -3,13 +3,19 @@
 // Usage: node inventory.mjs [--root <register>] [--date <YYYY-MM-DD>] [--filtered-by "<words>" --kept "<reading>" --removed "<reading>" --only <token> [<token> …]]
 //        node inventory.mjs --selftest
 // Reads the register only; writes nothing; fetches nothing; never opens config.json (the config skill's externality.mjs
-// reads `status-url` for each item whose `external` is set, the page's one network call; this script reads no setting).
+// reads `status-url` for each item whose `external` is set, the page's one network call; its config.mjs reads `task-ratings`
+// once per page, for the judgement levels).
+// Every box carries its judgement level: a work item's on the line `  next step: <level> judgement` above its box, a
+// destination's offer in its sentence, `**O<k>** · <level> judgement — Typing this …`. The levels are the rule's ratings
+// table, in the rule's file three folders above this script, with the setting's re-ratings applied. Under the counts line,
+// one line counts the boxes by level, a filtered page's as the bare page's; where either reading fails, no level is
+// printed and that line says which: `judgement levels unreadable: <what>`.
 // A line in process at a gate the Operator approves (its GATES.md block's APPROVER: line naming the Operator, no CHECK: line)
 // carries `G<n> accepted and <next step>`: from a ledger only gate ids and titles are printed.
 // An intent or a spec is accepted in either of two forms: the line `Status: accepted` anywhere in the file, or the key
 // `status` with the value `accepted` in the header, the block between the two `---` lines that opens the file.
-// Under a done destination's state line it prints the telling, each box under the next id of the page's one sequence; it
-// runs neither offer. A destination whose sanity todo carries the Waypoints part, a route, ends its line with
+// Under a done destination's state line it prints the telling, and under one not yet navigated its navigation offer, each
+// box under the next id of the page's one sequence; it runs no offer. A destination whose sanity todo carries the Waypoints part, a route, ends its line with
 // ` · <r> of <m> waypoints reached`; any other prints its line as before.
 // --selftest builds a made-up register under the system's temporary folder, prints its page with this same script and
 // checks it; it prints "OK selftest" and exits 0, or one "FAIL selftest: <what>" line per failure and exits 1.
@@ -163,6 +169,31 @@ const jobSuffix = (fm) => {
   const version = String(fm['job-of-version'] ?? '').replace(/^'(.*)'$/, '$1');
   return of && version ? ` · job of ${of}, version ${version}` : '';
 };
+// The state (the rule's Destinations bullet), read from the work items under the destination alone: the folders directly
+// under todo/<slug>/ and feature/<slug>/ and under each one's archive/, a work item read as the items below are; open:
+// outside archive/, its disposition empty. The date: the earliest among the groups named <slug>-<YYYY-MM-DD> on its work
+// items, open and archived. The order file decides no state.
+function navOf(slug) {
+  let any = false, open = false;
+  const dates = [];
+  for (const kind of ['todo', 'feature']) {
+    for (const sub of ['', 'archive']) {
+      const base = join(root, kind, slug, sub);
+      for (const name of dirs(base)) {
+        const file = join(base, name, `${kind}.md`);
+        if (!existsSync(file)) continue;
+        const fm = frontmatter(read(file));
+        any = true;
+        if (!sub && !fm.disposition) open = true;
+        for (const g of [].concat(fm.group || [])) {
+          const rest = String(g).startsWith(`${slug}-`) ? String(g).slice(slug.length + 1) : '';
+          if (/^\d{4}-\d{2}-\d{2}$/.test(rest)) dates.push(rest);
+        }
+      }
+    }
+  }
+  return open ? (dates.length ? `navigated ${dates.sort()[0]}` : 'navigated') : any ? 'built, every item archived' : 'not yet navigated';
+}
 const destinations = [];
 if (isDir(join(root, 'destinations'))) {
   for (const f of readdirSync(join(root, 'destinations')).filter((n) => n.endsWith('.prd.md')).sort()) {
@@ -175,7 +206,7 @@ if (isDir(join(root, 'destinations'))) {
     const title = heading(text).replace(/^(Goal|Destination): /, '');
     const unstruck = blocks.filter((b) => b.slug === slug && !b.struck);
     const struck = blocks.filter((b) => b.slug === slug && b.struck);
-    const nav = unstruck.length ? `navigated ${unstruck[0].date}` : struck.length ? 'built, every item archived' : 'not yet navigated';
+    const nav = navOf(slug);
     const pos = (unstruck[0] || struck[0] || { pos: Infinity }).pos + (unstruck.length ? 0 : 0.5);
     destinations.push({ slug, priority, atlas, title, nav, block: unstruck[0] || null, pos, premapped: premappedLine(fm), job: jobSuffix(fm) });
   }
@@ -382,10 +413,9 @@ const sparks = dirs(join(root, 'spark')).filter((n) => existsSync(join(root, 'sp
 });
 
 // --- the telling: a done destination (the rule's Destinations bullet) ----------------------------------------------
-// Done: built or not yet navigated, no open work item under its slug, not pre-mapped. Its pointers, read live: the open
-// ideas whose last Destination line names it (as above), its map, the guidebooks written for it; each kind by slug.
-const doneKind = (d) => (d.premapped || items.some((it) => it.folder === d.slug) ? null
-  : d.nav.startsWith('built') ? 'built' : d.nav === 'not yet navigated' ? 'not navigated' : null);
+// Done: not pre-mapped, at least one work item, none open — its state built. Its pointers, read live: the open ideas whose
+// last Destination line names it (as above), its map, the guidebooks written for it; each kind by slug.
+const isDone = (d) => !d.premapped && d.nav.startsWith('built');
 // shortcut: mirrors guidebooks.mjs `list`'s reading of a guidebook's header (its `parse`, its "written for the destination"
 // case) instead of importing it, as that script runs on load; change both together if that reading changes.
 let writtenFor = null;
@@ -451,6 +481,44 @@ function waypointsOf(slug) {
 }
 const routeTail = (slug) => { const w = waypointsOf(slug); return w ? ` · ${w.r} of ${w.m} waypoints reached` : ''; };
 
+// --- the judgement levels (the rule's parts "The model cue" and "The judgement level") ------------------------------
+// Starting ratings: the rows "| `<skill>` | <level> |" of the rule's part "The model cue", up to the next heading, as
+// bin/check.mjs's ratings mode reads them. Re-ratings: the setting `task-ratings`, read by one run of the config skill's
+// script. A skill with no row reads heavy; an entry naming no skill re-rates nothing. Returns { levelOf } or { fault }.
+const ruleFile = join(here, '..', '..', '..', 'rules', 'roadwork-constitution.md');
+const configScript = join(here, '..', '..', 'roadwork-config', 'scripts', 'config.mjs');
+const LEVELS = ['heavy', 'some', 'routine']; // high to low
+function readLevels() {
+  const unreadableRule = { fault: "the rule's ratings table" }, unreadableSetting = { fault: 'the setting task-ratings' };
+  let text;
+  try { text = readFileSync(ruleFile, 'utf8'); } catch { return unreadableRule; }
+  const L = text.split('\n');
+  const at = L.findIndex((l) => /^#### The model cue\s*$/.test(l));
+  const starting = new Map();
+  for (let k = at + 1; at >= 0 && k < L.length && !/^#/.test(L[k]); k++) {
+    const m = L[k].trim().match(/^\|\s*`([a-z0-9-]+)`\s*\|\s*(heavy|some|routine)\s*\|$/);
+    if (m) starting.set(m[1], m[2]);
+  }
+  if (!starting.size) return unreadableRule;
+  if (!existsSync(configScript)) return unreadableSetting;
+  const rerated = new Map();
+  const settings = join(root, 'config.json');
+  // A missing settings file reads as no re-rating, as the config script answers "empty"; the script is not run on it,
+  // since it would write the file into the register.
+  if (existsSync(settings)) {
+    const r = spawnSync(process.execPath, [configScript, '--config-file', settings, 'get', 'task-ratings'], { encoding: 'utf8' });
+    if (r.status !== 0) return unreadableSetting;
+    for (const l of (r.stdout || '').split('\n')) { const m = l.trim().match(/^([a-z0-9-]+)=(heavy|some|routine)$/); if (m) rerated.set(m[1], m[2]); }
+  }
+  return { levelOf: (skill) => rerated.get(skill) ?? starting.get(skill) ?? 'heavy' };
+}
+const levels = readLevels();
+// An offer's level: the highest among the skills its box invokes; heavy where it names none.
+const levelOfBox = (box) => [...box.matchAll(/(?:^|\s)\/(roadwork-[a-z-]+)/g)].map((m) => levels.levelOf(m[1])).sort((a, b) => LEVELS.indexOf(a) - LEVELS.indexOf(b))[0] || 'heavy';
+// Every box the bare page prints, counted by level as it is met, filtered out or not.
+const offered = { all: 0, heavy: 0, some: 0, routine: 0 };
+const tally = (box) => { offered.all++; if (levels.levelOf) offered[levelOfBox(box)]++; };
+
 // --- the filter --------------------------------------------------------------------
 const only = opt.only ? new Set(opt.only) : null;
 const keepItem = (it) => !only || only.has(it.ref);
@@ -469,38 +537,47 @@ let id = 0;
 const count = (k, one, many) => `${k} ${k === 1 ? one : many}`;
 const ready = (rows) => rows.filter(({ it }) => nextOf(it.state) || (acceptance(it) || {}).next).length;
 const coded = (state) => (lifeOf(state) === state ? state : state.replace(/blocked by ((?:todo|feature)\/[a-z0-9-]+)/g, 'blocked by `$1`'));
+// A work item's box: its next step's invocation, or the Operator's word at a gate with the step after it; null where none.
+function blockOf(it) {
+  const next = nextOf(it.state);
+  const a = next ? null : acceptance(it);
+  const ids = a && a.next ? a.run.map((n) => `G${n}`) : [];
+  const words = ids.length > 1 ? `${ids.slice(0, -1).join(', ')} and ${ids[ids.length - 1]}` : ids[0];
+  return next ? `/${next} ${it.ref}` : ids.length ? `${words} accepted and ${a.next}` : null;
+}
 function bullets(rows) {
+  for (const { it } of rows) { const b = blockOf(it); if (b) tally(b); }
   const kept = rows.filter(({ it }) => keepItem(it));
   if (!rows.length) { out.push('- no open items'); return; }
   if (!kept.length) { out.push('- no keyword-filtered items found'); return; }
   for (const { it, placed } of kept) {
-    const next = nextOf(it.state);
-    const a = next ? null : acceptance(it);
-    const ids = a && a.next ? a.run.map((n) => `G${n}`) : [];
-    const words = ids.length > 1 ? `${ids.slice(0, -1).join(', ')} and ${ids[ids.length - 1]}` : ids[0];
-    const block = next ? `/${next} ${it.ref}` : ids.length ? `${words} accepted and ${a.next}` : null;
+    const block = blockOf(it);
     const idTag = block ? `**O${++id}** ` : '';
     const level = it.level ? ` · ${it.level}` : '';
     const life = lifeOf(it.state);
     const state = block ? `**${life}**${coded(it.state).slice(life.length)}` : coded(it.state);
     const placement = placed ? '' : ' · not in the ordering';
     out.push(`- ${idTag}\`${it.ref}\`${level} · ${state}${placement}`, `  ${it.title}`);
+    if (block && levels.levelOf) out.push(`  next step: ${levelOfBox(block)} judgement`);
     if (block) out.push('  ```', `  ${block}`, '  ```');
   }
 }
 const emptied = (rows) => rows.length > 0 && !rows.some(({ it }) => keepItem(it));
 const destinationRows = (d) => (d.premapped || d.nav === 'not yet navigated' ? [] : orderedItems(d.slug, d.block ? d.block.items : []));
 // The telling under a done destination's state line, on the bare page and the filtered page alike: its line, the pointer
-// line where a pointer exists, then each offer's sentence under the next id of the page's one sequence, and its box.
+// line where a pointer exists, then the offer's sentence under the next id of the page's one sequence, and its box. Under
+// one not yet navigated, not pre-mapped: the navigation offer alone, no telling.
 function tellingLines(d) {
-  const kind = doneKind(d);
-  if (!kind) return;
-  out.push(kind === 'built' ? `${d.slug} is built: every work item of it is archived.` : `${d.slug} has no work items: it was never navigated.`);
+  const offer = (sentence, box) => {
+    tally(box);
+    out.push(`**O${++id}** ${levels.levelOf ? `· ${levelOfBox(box)} judgement — ` : ''}${sentence}`, '```', box, '```', '');
+  };
+  if (!d.premapped && d.nav === 'not yet navigated') { offer(`Typing this turns \`${d.slug}\` into a group of items with its sanity todo:`, `/roadwork-nav-to-destination ${d.slug}`); return; }
+  if (!isDone(d)) return;
+  out.push(`${d.slug}: every work item of it is archived.`);
   const ptrs = pointersOf(d.slug);
   if (ptrs.length) out.push(`Still pointing at it: ${ptrs.join(', ')}.`);
   out.push('');
-  const offer = (sentence, box) => out.push(`**O${++id}** ${sentence}`, '```', box, '```', '');
-  if (kind === 'not navigated') offer(`Typing this turns \`${d.slug}\` into a group of items with its sanity todo:`, `/roadwork-nav-to-destination ${d.slug}`);
   offer(`Typing this archives ${d.slug} (to move its intent, requirements document and source to the archive):`, `/roadwork-destination ${d.slug} archive`);
 }
 function destinationLines(d) {
@@ -520,6 +597,7 @@ if (opt.only) {
   out.push(`Filtered by ${opt['filtered-by'] || ''}: ${[kept, removed].filter(Boolean).join('; ')}.`, '');
 }
 out.push([count(items.length, 'open work item', 'open work items'), `${counts.interview} await interview`, `${counts.accepted} intent accepted`, `${counts.go} await the go`, `${counts.process} in process`, `${counts.blocked} blocked`, `${counts.external} external`, `${counts.gated} gated`].join(' · '), '');
+const countAt = out.length - 1; // the count line of next steps goes here, once every box is counted
 
 const atlasRank = (a) => { const ps = destinations.filter((d) => d.atlas === a.slug && d.priority !== null).map((d) => d.priority); return ps.length ? Math.max(...ps) : null; };
 atlases.sort((a, b) => { const ra = atlasRank(a), rb = atlasRank(b); if (ra !== rb) { if (ra === null) return 1; if (rb === null) return -1; return rb - ra; } return a.slug < b.slug ? -1 : 1; });
@@ -556,6 +634,9 @@ out.push('## Ideas parked for later');
   else if (!kept.length) out.push('- no keyword-filtered items found');
   else for (const s of kept) out.push(`- \`${s.ref}\` · ${s.title} · ${s.assignment}`);
 }
+out.splice(countAt, 0, levels.levelOf
+  ? [count(offered.all, 'next step offered', 'next steps offered'), ...LEVELS.map((l) => `${offered[l]} ${l} judgement`)].join(' · ')
+  : `judgement levels unreadable: ${levels.fault}`);
 process.stdout.write(out.join('\n') + '\n');
 
 // --- selftest: a made-up register, one work item per check, its page printed by this script and read back ---------
@@ -626,7 +707,7 @@ function selftest() {
   ok(r.status === 0, `the page: exit ${r.status}: ${(r.stderr || '').trim()}`);
   // A work item's first line, and the invocation in the block under it, or null where it carries none.
   const lineOf = (name) => lines.find((l) => l.startsWith('- ') && l.includes(`\`todo/${name}\``)) || '';
-  const offerOf = (name) => { const i = lines.indexOf(lineOf(name)); return i >= 0 && lines[i + 2] === '  ```' ? lines[i + 3].trim() : null; };
+  const offerOf = (name) => { const i = lines.indexOf(lineOf(name)); const j = (lines[i + 2] || '').startsWith('  next step: ') ? i + 3 : i + 2; return i >= 0 && lines[j] === '  ```' ? lines[j + 1].trim() : null; };
   ok(lineOf('made-up-header-form').includes('**intent accepted**'), 'A1: an intent with status: accepted in its header reads as accepted');
   ok(lineOf('made-up-line-form').includes('**intent accepted**'), 'A2: an intent with the older line reads as accepted');
   ok(lineOf('made-up-draft-quoting').includes('**intent drafted, not accepted**'), 'A3: a drafted intent quoting the lower-case words in its text reads as drafted');
@@ -691,7 +772,7 @@ function selftest() {
   const L2 = (r2.stdout || '').split('\n'), F2 = (f2.stdout || '').split('\n');
   const section = (L, slug) => { const i = L.findIndex((l) => l.startsWith(`### ${slug} — `)); if (i < 0) return []; let j = i + 1; while (j < L.length && !/^#{1,3} /.test(L[j])) j++; return L.slice(i, j); };
   const sb = section(L2, 'made-up-built'), sn = section(L2, 'made-up-never');
-  const builtLine = 'made-up-built is built: every work item of it is archived.', nnLine = 'made-up-never has no work items: it was never navigated.';
+  const builtLine = 'made-up-built: every work item of it is archived.';
   const archiveSentence = (slug) => `Typing this archives ${slug} (to move its intent, requirements document and source to the archive):`;
   const boxed = (s, sentence, box) => { const i = s.findIndex((l) => /^\*\*O\d+\*\* /.test(l) && l.endsWith(sentence)); return i >= 0 && s[i + 1] === '```' && s[i + 2] === box && s[i + 3] === '```' ? i : -1; };
   ok(sb[1] === 'built, every item archived · 0 open items · 0 ready' && sb.indexOf(builtLine) === 3 && boxed(sb, archiveSentence('made-up-built'), '/roadwork-destination made-up-built archive') > 3 && !sb.includes('/roadwork-nav-to-destination made-up-built'), 'A22: telling case: built — under its state line, its line, then the archive sentence with its id and its box, no navigation');
@@ -700,21 +781,21 @@ function selftest() {
   ok(ptr.includes(', its map `maps/made-up-built.md`, '), 'A24: telling case: map pointer — its map, after the ideas');
   ok(ptr.endsWith(', the guidebook `made-up-built-guide`.') && !/made-up-(atlas-guide|built-away)/.test(ptr), 'A25: telling case: guidebook pointer — a guidebook written for it, last; one written for an atlas, an archived and an outgoing one left out');
   const nav = boxed(sn, 'Typing this turns `made-up-never` into a group of items with its sanity todo:', '/roadwork-nav-to-destination made-up-never');
-  ok(sn.indexOf(nnLine) === 3 && !sn.some((l) => l.startsWith('Still pointing at it:')) && nav > 3 && boxed(sn, archiveSentence('made-up-never'), '/roadwork-destination made-up-never archive') > nav, 'A26: telling case: not navigated — its line, no pointer line (a retired map and an earlier Destination line are none), the navigation before the archive call');
-  const told = (slug) => section(L2, slug).some((l) => l.includes(`${slug} is built:`) || l.includes(`${slug} has no work items:`) || l.includes(`/roadwork-destination ${slug} archive`));
+  ok(sn[1] === 'not yet navigated · 0 open items · 0 ready' && sn[2] === '' && nav === 3 && !sn.some((l) => l.includes('every work item of it is archived') || l.startsWith('Still pointing at it:') || l.includes('/roadwork-destination made-up-never archive')), 'A26: no work item — not yet navigated, the navigation offer alone: no telling line, no pointer line, no archive offer');
+  const told = (slug) => section(L2, slug).some((l) => l.includes(`${slug}: every work item of it is archived.`) || l.includes(`/roadwork-destination ${slug} archive`));
   ok(section(L2, 'made-up-pm').length > 0 && !told('made-up-pm'), 'A27: telling case: pre-mapped — never told as done');
   ok(section(L2, 'made-up-open').length > 0 && !told('made-up-open'), 'A28: telling case: open work item — a destination holding one is never told, whatever points at it');
   ok(r2.status === 0 && !r2.stdout.includes('made-up-gone'), 'A29: telling case: archived — a destination in destinations/archive/ is not on the page');
   const ids = (L) => L.map((l) => (l.match(/^(?:- )?\*\*O(\d+)\*\*/) || [])[1]).filter(Boolean).map(Number);
-  ok(ids(L2).join() === '1,2,3', 'A30: the boxes of the telling take the next ids of the one sequence of the page');
-  ok(['made-up-built', 'made-up-never'].every((s) => section(F2, s).join('\n') === section(L2, s).join('\n')) && ids(F2).join() === '1,2,3', 'A31: a filtered page prints the telling as the bare page does');
+  ok(ids(L2).join() === '1,2,3', 'A30: the boxes of the telling and the navigation offer take the next ids of the one sequence of the page, the open work item\'s after them');
+  ok(['made-up-built', 'made-up-never'].every((s) => section(F2, s).join('\n') === section(L2, s).join('\n')) && ids(F2).join() === '1,2', 'A31: a filtered page prints the telling and the navigation offer as the bare page does');
   // The route (the rule's Waypoints bullet), on a third made-up register: a route whose first waypoint is reached — one
   // work item shipped, one withdrawn — whose second holds an open work item, and whose third no work item names; an
   // archived work item with no Waypoint line beside them; and a plain breakdown, its sanity todo with no Waypoints part.
   const reg3 = join(base, 'route', 'roadwork');
   const put3 = (rel, text) => { mkdirSync(dirname(join(reg3, rel)), { recursive: true }); writeFileSync(join(reg3, rel), text); };
   const item3 = (rel, disposition, waypoint) => {
-    put3(`${rel}/todo.md`, `${todo(disposition).replace('# made up\n', '')}# made up\n\n**Owner:** the Operator.\n**Destination:** \`${rel.split('/')[1]}\`\n${waypoint ? `**Waypoint:** ${waypoint}\n` : ''}`);
+    put3(`${rel}/todo.md`, `${todo(disposition).replace('# made up\n', '').replace('group: []', `group: [${rel.split('/')[1]}-2026-01-01]`)}# made up\n\n**Owner:** the Operator.\n**Destination:** \`${rel.split('/')[1]}\`\n${waypoint ? `**Waypoint:** ${waypoint}\n` : ''}`);
     put3(`${rel}/intent.md`, '_Not yet interviewed — placeholder._\n'); put3(`${rel}/spec.md`, noSpec); put3(`${rel}/plan.md`, 'Not yet scoped.\n');
   };
   const sanity3 = (part) => `${todo('decided')}\n**Destination:** made up\n\n- **Group:** made up\n${part}- **Requirement → item:** 1 → made up\n`;
@@ -735,6 +816,113 @@ function selftest() {
   const under3 = (h) => { const i = L3.indexOf(h); return i >= 0 ? L3[i + 1] : null; };
   ok(under3('### made-up-route — the route one') === 'navigated 2026-01-01 · 1 open item · 1 ready · 1 of 4 waypoints reached', 'A32: a route ends its line with ` · <r> of <m> waypoints reached`: a waypoint whose work items are all archived, a withdrawn one among them, is reached; one with an open work item is not; one no work item names is not; one whose work item carries a disposition but sits outside archive/ is not');
   ok(under3('### made-up-plain — the plain one') === 'navigated 2026-01-01 · 1 open item · 1 ready', 'A33: a plain breakdown, no Waypoints part, prints its line as before, with no waypoint count');
+  // The state read from the work items alone, on a fourth made-up register whose order file holds no block: archived work
+  // items; no work item, a map beside it; an open work item; an open and an archived one carrying dated groups.
+  const reg4 = join(base, 'state', 'roadwork');
+  const put4 = (rel, text) => { mkdirSync(dirname(join(reg4, rel)), { recursive: true }); writeFileSync(join(reg4, rel), text); };
+  const item4 = (rel, disposition, groups = '') => {
+    put4(`${rel}/todo.md`, todo(disposition).replace('group: []', `group: [${groups}]`));
+    put4(`${rel}/intent.md`, '_Not yet interviewed — placeholder._\n'); put4(`${rel}/spec.md`, noSpec); put4(`${rel}/plan.md`, 'Not yet scoped.\n');
+  };
+  put4('ordering.md', '# Ordering\n');
+  for (const s of ['made-up-kept', 'made-up-bare', 'made-up-going', 'made-up-dated', 'made-up-feature', 'made-up-unmoved']) put4(`destinations/${s}.prd.md`, prd(s));
+  item4('todo/made-up-kept/archive/made-up-kept-done', 'shipped');
+  item4('todo/made-up-kept/archive/made-up-kept-dropped', 'withdrawn');
+  put4('maps/made-up-bare.md', '# Map\n');
+  item4('todo/made-up-going/made-up-going-task', '');
+  item4('todo/made-up-dated/made-up-dated-task', '', 'made-up-dated-2026-03-04, other-2025-01-01');
+  item4('todo/made-up-dated/archive/made-up-dated-done', 'shipped', 'made-up-dated-2026-02-01');
+  item4('feature/made-up-feature/made-up-feature-task', ''); put4('feature/made-up-feature/made-up-feature-task/feature.md', todo(''));
+  item4('todo/made-up-unmoved/made-up-unmoved-done', 'withdrawn'); // a disposition set, its folder not under archive/
+  const r4 = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--root', reg4, '--date', '2026-01-01'], { encoding: 'utf8' });
+  ok(r4.status === 0, `the state page: exit ${r4.status}: ${(r4.stderr || '').trim()}`);
+  const L4 = (r4.stdout || '').split('\n');
+  const sk = section(L4, 'made-up-kept'), sbare = section(L4, 'made-up-bare'), sg = section(L4, 'made-up-going'), sdt = section(L4, 'made-up-dated');
+  ok(sk[1] === 'built, every item archived · 0 open items · 0 ready' && sk[3] === 'made-up-kept: every work item of it is archived.' && boxed(sk, archiveSentence('made-up-kept'), '/roadwork-destination made-up-kept archive') > 3 && !sk.some((l) => l.includes('/roadwork-nav-to-destination')), 'A34: archived work items and no block in the order file — built, the telling, the archive offer');
+  ok(sbare[1] === 'not yet navigated · 0 open items · 0 ready' && boxed(sbare, 'Typing this turns `made-up-bare` into a group of items with its sanity todo:', '/roadwork-nav-to-destination made-up-bare') === 3 && !sbare.some((l) => l.includes('every work item of it is archived') || l.startsWith('Still pointing at it:') || l.includes('/roadwork-destination made-up-bare archive')), 'A35: no work item — not yet navigated, the navigation offer alone');
+  ok(sg[1] === 'navigated · 1 open item · 1 ready' && sg.some((l) => l.includes('`todo/made-up-going-task`') && l.endsWith(' · not in the ordering')) && !sg.some((l) => l.includes('every work item of it is archived') || l.includes('/roadwork-destination made-up-going archive')), 'A36: an open work item and no block — navigated, the work item under it, ending " · not in the ordering"');
+  ok(sdt[1] === 'navigated 2026-02-01 · 1 open item · 1 ready', 'A37: dated groups on its work items — navigated with the earliest date of the destination\'s own form, archived ones included');
+  ok((section(L4, 'made-up-feature')[1] || '').startsWith('navigated · 1 open item · '), 'A38: a work item under feature/ alone — navigated');
+  const su = section(L4, 'made-up-unmoved');
+  ok(su[1] === 'built, every item archived · 0 open items · 0 ready' && su[3] === 'made-up-unmoved: every work item of it is archived.', 'A39: a work item outside archive/ with a disposition set is not open — built, the telling');
+  // The judgement levels, on a fifth made-up register printed by a copy of this script in a made-up tree: its rule's
+  // table rates intentify some, specplan routine, the navigation some, the destination skill routine, and has no row for
+  // the make, which reads heavy; beside it a copy of the config skill's script. Five boxes: three work items', a
+  // navigation, an archive.
+  const ruleText = '# Made up\n\n#### The model cue\n- Made up.\n\n| Skill | Rating |\n|---|---|\n| `roadwork-intentify` | some |\n| `roadwork-specplan` | routine |\n| `roadwork-nav-to-destination` | some |\n| `roadwork-destination` | routine |\n\n#### Step by step\n| `roadwork-make` | routine |\n';
+  // A made-up tree: this script, the rule's file where given, the config skill's script unless left out.
+  const makeTree = (name, rule, withConfig = true) => {
+    const tree = join(base, name);
+    const script = join(tree, 'skills', 'roadwork-inventory', 'scripts', 'inventory.mjs');
+    mkdirSync(dirname(script), { recursive: true });
+    writeFileSync(script, readFileSync(fileURLToPath(import.meta.url)));
+    if (rule !== null) { mkdirSync(join(tree, 'rules'), { recursive: true }); writeFileSync(join(tree, 'rules', 'roadwork-constitution.md'), rule); }
+    if (withConfig) {
+      mkdirSync(join(tree, 'skills', 'roadwork-config', 'scripts'), { recursive: true });
+      writeFileSync(join(tree, 'skills', 'roadwork-config', 'scripts', 'config.mjs'), readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'roadwork-config', 'scripts', 'config.mjs')));
+    }
+    return script;
+  };
+  const treeScript = makeTree('levels', ruleText);
+  const treeConfig = join(base, 'levels', 'skills', 'roadwork-config', 'scripts', 'config.mjs');
+  const reg5 = join(base, 'levels-register', 'roadwork');
+  const put5 = (rel, text) => { mkdirSync(dirname(join(reg5, rel)), { recursive: true }); writeFileSync(join(reg5, rel), text); };
+  put5('ordering.md', '# Ordering\n\n- todo/made-up-ask — made up\n- todo/made-up-plan — made up\n- todo/made-up-build — made up\n');
+  for (const [name, intent, spec] of [['made-up-ask', '_Not yet interviewed — placeholder._\n', noSpec], ['made-up-plan', headerForm, noSpec], ['made-up-build', headerForm, '# Spec: made up\nStatus: accepted 2026-01-01.\n']]) {
+    for (const [f, text] of Object.entries({ 'todo.md': todo('').replace('# made up', `# ${name}`), 'intent.md': intent, 'spec.md': spec, 'plan.md': 'Not yet scoped.\n' })) put5(`todo/unnavigated/${name}/${f}`, text);
+  }
+  put5('destinations/made-up-never.prd.md', prd('the never one'));
+  put5('destinations/made-up-built.prd.md', prd('the built one'));
+  put5('todo/made-up-built/archive/made-up-built-done/todo.md', todo('shipped'));
+  const page5 = (reg, extra = [], script = treeScript) => spawnSync(process.execPath, [script, '--root', reg, '--date', '2026-01-01', ...extra], { encoding: 'utf8' });
+  const counted = (n, h, s, r) => `${n} next step${n === 1 ? '' : 's'} offered · ${h} heavy judgement · ${s} some judgement · ${r} routine judgement`;
+  const underCounts = (L) => { const i = L.findIndex((l) => / open work items? · /.test(l)); return i >= 0 && L[i + 2] === '' ? L[i + 1] : null; };
+  const levelAbove = (L, ref) => { const i = L.findIndex((l) => l.startsWith('- ') && l.includes(`\`${ref}\``)); return i >= 0 && L[i + 3] === '  ```' ? L[i + 2] : null; };
+  const sentenceOf = (L, tail) => L.find((l) => /^\*\*O\d+\*\* /.test(l) && l.endsWith(tail)) || '';
+  const navTail = 'Typing this turns `made-up-never` into a group of items with its sanity todo:';
+  const archiveTail = 'Typing this archives made-up-built (to move its intent, requirements document and source to the archive):';
+  const r5 = page5(reg5);
+  ok(r5.status === 0, `the levels page: exit ${r5.status}: ${(r5.stderr || '').trim()}`);
+  ok(!existsSync(join(reg5, 'config.json')), 'A51: a page on a register with no settings file writes none there');
+  const L5 = (r5.stdout || '').split('\n');
+  ok(levelAbove(L5, 'todo/made-up-ask') === '  next step: some judgement' && levelAbove(L5, 'todo/made-up-plan') === '  next step: routine judgement', 'A40: a level line above each work item\'s box, by its skill\'s starting rating');
+  ok(levelAbove(L5, 'todo/made-up-build') === '  next step: heavy judgement', 'A41: a skill with no row in the part "The model cue" reads heavy; a row under the next heading counts for nothing');
+  ok(sentenceOf(L5, navTail).includes('** · some judgement — Typing this') && sentenceOf(L5, archiveTail).includes('** · routine judgement — Typing this'), 'A42: the navigation offer\'s and the archive offer\'s sentences carry the level after the id');
+  ok(underCounts(L5) === counted(5, 1, 2, 2), `A43: under the counts line, the boxes counted by level: "${underCounts(L5)}"`);
+  ok(!L5.some((l) => l.startsWith('- ') && l.includes('judgement')) && !(r5.stdout || '').includes('Model for the next step'), 'A44: no work item\'s own line carries a level, and the page carries no model cue');
+  const f5 = page5(reg5, ['--filtered-by', 'made up', '--kept', 'one', '--only', 'todo/made-up-ask']);
+  const F5 = (f5.stdout || '').split('\n');
+  ok(f5.status === 0 && underCounts(F5) === underCounts(L5) && !F5.some((l) => l.includes('made-up-plan')), 'A45: a filtered page\'s count line reads as the bare page\'s');
+  const rate = (...entries) => spawnSync(process.execPath, [treeConfig, '--config-file', join(reg5, 'config.json'), 'set', 'task-ratings', ...entries], { encoding: 'utf8' });
+  rate('made-up-no-skill=routine');
+  ok(page5(reg5).stdout === r5.stdout, 'A46: an entry of task-ratings naming no skill changes nothing');
+  rate('roadwork-intentify=heavy', 'made-up-no-skill=routine');
+  const R6 = (page5(reg5).stdout || '').split('\n');
+  ok(levelAbove(R6, 'todo/made-up-ask') === '  next step: heavy judgement' && underCounts(R6) === counted(5, 2, 1, 2), 'A47: a re-rating changes the level and the count');
+  // Each fault: no level anywhere, the boxes as before, and the one line saying which reading failed.
+  const unreadable = (what, label, script) => {
+    const r = page5(reg5, [], script), L = (r.stdout || '').split('\n');
+    const items = (X) => X.filter((l) => l.startsWith('- ')).join('\n');
+    ok(r.status === 0 && underCounts(L) === `judgement levels unreadable: ${what}` && !L.some((l) => /^ {2}next step: /.test(l) || / judgement — Typing this/.test(l)) && L.filter((l) => l.trim() === '```').length === L5.filter((l) => l.trim() === '```').length && items(L) === items(L5), `A48: ${label}: no level, the boxes and the work items' own lines as before, and "judgement levels unreadable: ${what}"`);
+  };
+  unreadable("the rule's ratings table", "the rule's file gone", makeTree('levels-no-rule', null));
+  unreadable("the rule's ratings table", "the rule's part gone", makeTree('levels-no-part', ruleText.replace('#### The model cue', '#### The model que')));
+  unreadable('the setting task-ratings', "the config skill's script gone", makeTree('levels-no-config', ruleText, false));
+  // The config skill's script runs and fails: a settings file that is not JSON.
+  const reg8 = join(base, 'levels-bad-settings', 'roadwork');
+  mkdirSync(join(reg8, 'todo', 'unnavigated', 'made-up-bad'), { recursive: true });
+  writeFileSync(join(reg8, 'ordering.md'), '# Ordering\n');
+  for (const [f, text] of Object.entries({ 'todo.md': todo(''), 'intent.md': '_Not yet interviewed — placeholder._\n', 'spec.md': noSpec, 'plan.md': 'Not yet scoped.\n' })) writeFileSync(join(reg8, 'todo', 'unnavigated', 'made-up-bad', f), text);
+  writeFileSync(join(reg8, 'config.json'), 'not json\n');
+  const r8 = page5(reg8), L8 = (r8.stdout || '').split('\n');
+  ok(r8.status === 0 && underCounts(L8) === 'judgement levels unreadable: the setting task-ratings' && !L8.some((l) => /^ {2}next step: /.test(l) || / judgement — Typing this/.test(l)) && L8.includes('  /roadwork-intentify todo/made-up-bad'), `A52: a settings file that is not JSON: exit ${r8.status}, no level, the box as before, and "judgement levels unreadable: the setting task-ratings"`);
+  // One box, and none.
+  const reg6 = join(base, 'levels-one', 'roadwork'), reg7 = join(base, 'levels-none', 'roadwork');
+  mkdirSync(reg7, { recursive: true }); writeFileSync(join(reg7, 'ordering.md'), '# Ordering\n');
+  for (const [f, text] of Object.entries({ 'todo.md': todo(''), 'intent.md': '_Not yet interviewed — placeholder._\n', 'spec.md': noSpec, 'plan.md': 'Not yet scoped.\n' })) { mkdirSync(join(reg6, 'todo', 'unnavigated', 'made-up-only'), { recursive: true }); writeFileSync(join(reg6, 'todo', 'unnavigated', 'made-up-only', f), text); }
+  writeFileSync(join(reg6, 'ordering.md'), '# Ordering\n');
+  ok(underCounts((page5(reg6).stdout || '').split('\n')) === counted(1, 0, 1, 0), 'A49: one box: "1 next step offered"');
+  ok(underCounts((page5(reg7).stdout || '').split('\n')) === counted(0, 0, 0, 0), 'A50: no box: "0 next steps offered" and three zeros');
   for (const f of failures) process.stdout.write(`FAIL selftest: ${f}\n`);
   if (failures.length) process.exit(1);
   process.stdout.write('OK selftest\n');

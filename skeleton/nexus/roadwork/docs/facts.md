@@ -74,13 +74,14 @@ One fact per numbered line, in plain words, ending with the term `/roadwork-help
 71. /roadwork-destination <atlas-slug> propose proposes an atlas's destinations in its atlas.md; a section the atlas skill derived before stays as it stands until the next proposing replaces it. — Atlas
 72. An atlas's record says whether repeating work is expected; one that expects it is not activated until a pre-mapped destination naming it is approved, and the refusal offers the ways on. — Atlas
 73. Making an atlas offers guidebook making and names the guidebooks the roadwork folder holds; the offer is answered by a guidebook written for the atlas, by guidebooks you name, or by a skip on your word, each recorded. — Atlas
-74. A destination with nothing left to do is done, built or never navigated; Roadwork tells you so when its last work item is archived, on the inventory page and on the bare destination list, and /roadwork-destination <destination-slug> archive moves its files to destinations/archive/ on your word. — Destination
+74. A destination with nothing left to do is done: it holds at least one work item, and every one is archived; Roadwork tells you so when its last work item is archived, on the inventory page and on the bare destination list, and /roadwork-destination <destination-slug> archive moves its files to destinations/archive/ on your word. — Destination
 75. A destination and a waypoint are both arrival points, of different scale: a destination is a discrete and whole arrival point, a necessary element of the final product, arrived at or not; a waypoint is a named state where part of it is usable or checkable. — Arrival point
 76. A work item is the travel between arrival points; a waypoint is never itself worked, and holds only a name, an order and its work items. — Waypoint
 77. A waypoint is a measure of progress: on the inventory page a destination on a route ends its line with how many of its waypoints are reached. — Waypoint
 78. A navigation is a route of waypoints, drawn from the destination's map, or a plain breakdown; you correct the route in its read-back, and change it later through the sanity check, on your word. — Waypoint
 79. A waypoint is reached when every work item under it is archived; the archive that reaches it tells you so and offers your acceptance, and nothing ever waits on a waypoint. — Waypoint
-80. Every offer has a number, and typing the number alone sends the whole offer. — Offer form
-81. A hand-back says which model the next step suits, by the judgement the step asks; you tie each level to a model in the settings, and only you switch. — Model cue
+80. Every offer has a number, and typing the number alone sends the whole offer; one that runs a skill names its judgement level. — Offer form
+81. A hand-back says which model the next step suits: switch now for a higher level, step down for a run of lower steps, stay for one. — Model cue
 82. Several commands joined with ` && ` run each as far as it can without you, and everything that waits on you is asked once, at the end. — Deferring chain
 83. A spec awaiting your acceptance, or a build awaiting your review, is offered again at every hand-back until you answer; nothing depends on the session that asked. — Parked
+84. A switch of model has a cost: the new model reads the whole conversation again, so it costs more the longer the conversation is. — Model cue

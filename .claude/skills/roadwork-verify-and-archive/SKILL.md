@@ -36,6 +36,7 @@ Read the item folder whole. Produce a numbered list of findings:
 - **Gates:** every gate in `GATES.md` not met or abandoned, from
   `gate-check --status` (never from the checkboxes alone); if no
   `GATES.md` exists, say the item was never built here. A review gate accepted on the invocation's line (`… given G<n> accepted`) is recorded met in `GATES.md` first, its EVIDENCE the Operator's word, dated.
+  That record is written by one run of the make skill's script, `node <make skill>/scripts/record.mjs word --item-dir <item folder> --gate G<n> --label "Gate accepted" --words "<their words>"`.
 - **Gated:** for an item whose `gated` key is set — a build stopped from outside — one finding, `**Gated:** <the key's text>`, put to the Operator as the question whether to archive over the wait, the options archive as is (the wait recorded on the item file, the key emptied by the act), wait for the gate, or do not archive, the recommendation this skill's by the gate's state; this skill clears nothing itself.
 - **Dependents:** every item in the register whose `blocked-by` names this
   one, and whether archiving would unblock it.
@@ -57,9 +58,11 @@ do not archive), in the roadwork-intentify round form, closed as `/roadwork-inte
 Ask for the disposition if the Operator has not said it: `shipped`,
 `withdrawn`, `superseded by <ref>`, `decided`, or `abandoned` (work
 started or claimed but not carried through — the shortfall is recorded,
-not hidden). The round closes with two blocks in this order — `archive, <disposition>`, the recommended disposition, every finding's recommendation taken; `archive, <disposition> except:`, the same, the findings that differ listed after the colon, per item in a batch (`<item>.<n>`) — then one block per other disposition the findings allow, the word alone; the word is the archive's, the act follows it. Directly above the first block, each finding the word answers is restated simply. A disposition typed with the invocation (`archive, shipped` and the reference) is the round's answer. Do not archive on silence.
+not hidden). The round closes with two offers in the offer form, in this order — `archive, <disposition>`, the recommended disposition, every finding's recommendation taken; `archive, <disposition> except:`, its text kept in its box, the same, the findings that differ listed after the colon, per item in a batch (`<item>.<n>`) — then one offer per other disposition the findings allow, the word alone; the word is the archive's, the act follows it. Directly above the first offer, each finding the word answers is restated simply. A disposition typed with the invocation (`archive, shipped` and the reference) is the round's answer. Do not archive on silence.
 
 ## 3. Archive — one act, on the Operator's word
+
+For one work item that is no cohortmeister, the places below that need no judgement are written by one run of the make skill's script, `node <make skill>/scripts/record.mjs archive --item-dir <item folder> --disposition <disposition> --resolution "<the resolution>" --words "<their words>"`; the resolution sentence, and the reasons of the ordering's other lines, which the script names, stay the session agent's.
 
 - Item file: status line "archived <date> — <disposition>: <resolution in
   one or two sentences, the Operator's words where they decided>";
@@ -96,7 +99,7 @@ not hidden). The round closes with two blocks in this order — `archive, <dispo
 
 **After the act, the waypoint's test.** Once the whole act is done, and before the destination's test below, the skill tests the waypoint of each archived work item that carries a `**Waypoint:** <name>` line — once per waypoint, however many of its work items the act archived. It reads the route from the destination's sanity todo, `todo/<destination-slug>/<destination-slug>-sanity/todo.md` or the same under `archive/`, its `- **Waypoints:**` part; no route, no test. Only a name listed in that part is tested, compared exact after trimming; a Waypoint line naming no listed waypoint is tested for nothing and told nothing. A waypoint's work items are every work item under the destination's two folders, `archive/` included, whose Waypoint line names it. The waypoint is now reached where every one of them is archived — its folder under `archive/` — whatever the disposition; one no work item names is not reached. The test writes nothing, and nothing in the act waited on it: an archive is never refused or delayed because of a waypoint, an earlier waypoint still open included.
 
-**After the act, the destination's test.** Once the whole act is done — a batch and a cascade test once, after the whole act — the skill tests the destination of each archived item, the folder it was archived under; `unnavigated` is never tested. A tested destination is now done where it is built — only struck group blocks in `ordering.md` cite it — holds no open work item (a folder directly under `todo/<destination-slug>/` or `feature/<destination-slug>/`, `archive/` left out, its `disposition` empty) and is not pre-mapped: the tests of the bare `/roadwork-destination` and the inventory page; a job is tested as any destination. The test writes nothing and moves no file of a destination.
+**After the act, the destination's test.** Once the whole act is done — a batch and a cascade test once, after the whole act — the skill tests the destination of each archived item, the folder it was archived under; `unnavigated` is never tested. A tested destination is now done where it holds at least one work item under `todo/<destination-slug>/` and `feature/<destination-slug>/`, `archive/` included, none open (outside `archive/`, its `disposition` empty), and is not pre-mapped: the tests of the bare `/roadwork-destination` and the inventory page; a job is tested as any destination. The test writes nothing and moves no file of a destination.
 
 ## 4. Offer the next step — ordering- and group-aware
 
@@ -114,7 +117,7 @@ with the skill that item is ready for (an item with a non-empty
 → `/roadwork-verify-and-archive <ref>` when its gates are met. Say why the top of the list
 was skipped when it was. Offer only — never invoke.
 
-**The telling.** Where a tested destination (§3) is now done, the hand-back prints the telling once per destination, as the constitution's Destinations bullet gives it: the line `<destination-slug> is built: every work item of it is archived.`; directly under it, only where a pointer exists, `Still pointing at it: <pointers>.`, the pointers read as `/roadwork-destination` §9 reads them; then `Typing this archives <destination-slug> (to move its intent, requirements document and source to the archive):`, opening with its id, then its invocation line and its box:
+**The telling.** Where a tested destination (§3) is now done, the hand-back prints the telling once per destination, as the constitution's Destinations bullet gives it: the line `<destination-slug>: every work item of it is archived.`; directly under it, only where a pointer exists, `Still pointing at it: <pointers>.`, the pointers read as `/roadwork-destination` §9 reads them; then `Typing this archives <destination-slug> (to move its intent, requirements document and source to the archive):`, opening with its id, then its invocation line and its box:
 
 `/roadwork-destination <destination-slug> archive`
 
