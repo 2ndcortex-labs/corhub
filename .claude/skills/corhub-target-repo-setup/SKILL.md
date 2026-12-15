@@ -100,7 +100,22 @@ Ask once:
 
 If the repository is already listed under `## Seated`, skip the question and say it is already seated.
 
-## 7. Report
+If the line `none` stands under `## Seated` (the project was declared to have no target repository) and the Operator chooses to seat: remove that line in the same edit and commit, and say so.
+
+## 7. Auto mode: give the Operator the lines, write nothing
+
+Claude Code's auto mode, when the Operator uses it, treats only the repository the session started in and its remotes as trusted; pushes and other actions against this target repository are stopped until the Operator lists it. Claude Code does not read that list from any settings file inside this installation, only from the Operator's own settings. Never write an `autoMode` block yourself, in any file, and never edit the Operator's settings.
+
+Tell the Operator this is optional and only matters in auto mode, then give these two lines with the real values filled in:
+
+```
+Trusted repo: github.com/<owner>/<repo>, cloned at <path on disk>
+Source control: github.com/<owner>/<repo>
+```
+
+And where they go: in the session, `/permissions`, the Auto mode tab, as two environment entries, which Claude Code saves to the Operator's own settings; or by hand in `~/.claude/settings.json` under `autoMode.environment`, keeping the entry `"$defaults"` in that list. `claude auto-mode config`, run in a terminal, shows whether they took effect. The second line names this one repository; widening it to the whole owner is the Operator's choice, not a suggestion to make.
+
+## 8. Report
 
 In plain words:
 
@@ -108,6 +123,7 @@ In plain words:
 - what the token can do with it, from steps 3 and 5: read and update, or read only;
 - the authority that now applies: this session, or seated and standing from the next session;
 - that nothing in it is changed or pushed until the Operator asks, and that commits will follow that repository's own conventions;
+- that the two auto mode lines were given, not applied;
 - if anything was left undone, what and why.
 
 Do not start work in the repository as part of this skill.

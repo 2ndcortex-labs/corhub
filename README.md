@@ -21,9 +21,17 @@ A project's own files do not live in this repository. They live in a separate re
 
 `<root>` is any folder. One `<root>` is one installation of one project.
 
+Three kinds of repository are involved, and they are never mixed:
+
+| Kind | Access | Holds |
+|---|---|---|
+| Project repository: `nexus-<project>`, at `corhub/nexus/` | read and write, by the session | the project's record: charters, plans, work items and rulings. Never code. |
+| Target repository | read and write; pushed only when you say | all versioned work product |
+| Reference repository | read only | material to consult; never changed or pushed |
+
 ## Set up a new project
 
-Each machine needs `git` and Node.js. The GitHub CLI (`gh`) is needed too; the session offers to install it if it is missing.
+Each machine needs `git`, with your name and email set (`git config --global user.name` and `user.email`), and Node.js. The GitHub CLI (`gh`) is needed too; the session offers to install it if it is missing.
 
 1. Create a GitHub repository for the project that holds a README and nothing else: tick "Add a README file", and leave the `.gitignore` template and the licence at None. Its name must begin with `nexus-`, for example `nexus-billing`.
 2. Pick a `<root>` folder and clone corhub into it:
@@ -63,6 +71,8 @@ The session accepts only those two kinds of repository: a new one holding just `
 
 - Always launch from `<root>/corhub/nexus/`. Add `--resume` to continue an earlier session.
 - To add a target repository (a repository this project will work on), type `/corhub-target-repo-setup`. The session checks that your token can both read and update it, tells you how to widen the token if not, clones it beside `corhub/`, and asks whether to keep it attached to the project permanently.
+- Building is refused until a target repository is set. A project that will never have one is recorded as such on your instruction, and then builds documents only.
+- If you use Claude Code's auto mode, the session gives you two lines to add to your own settings for each target repository; it never changes those settings itself.
 - To add a reference repository (a repository this project reads for guidance and never changes), type `/corhub-reference-repo-setup`. The session clones it into `<root>/reference/`, keeps it fresh, and never edits or pushes it. A public one needs no token; a private one needs a token already on the machine that covers it.
 - Roadwork has project settings, and none is required. Type `/roadwork-config` to list them; `nexus/roadwork/docs/settings.md` explains each. Never type a token into a session: ask the session for the terminal line, which it gives with the full path for this installation.
 - Repositories under more than one GitHub owner are supported. A fine-grained token belongs to one owner, so each additional owner gets its own token; the session tells you when one is needed and gives you the command.
